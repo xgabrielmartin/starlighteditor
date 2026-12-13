@@ -1,0 +1,52 @@
+diff --git a/helix-term/Cargo.toml b/helix-term/Cargo.toml
+index 6db52dc..e4b0fd9 100644
+--- a/helix-term/Cargo.toml
++++ b/helix-term/Cargo.toml
+@@ -44,6 +44,7 @@ path = "src/main.rs"
+ helix-stdx = { path = "../helix-stdx" }
+ helix-core = { path = "../helix-core" }
+ helix-event = { path = "../helix-event" }
++bgcore = { path = "../../starlighteditor/ports/rust" }
+ helix-view = { path = "../helix-view" }
+ helix-lsp = { path = "../helix-lsp" }
+ helix-dap = { path = "../helix-dap" }
+diff --git a/helix-term/src/ui/editor.rs b/helix-term/src/ui/editor.rs
+index bc867ef..e6c6a3b 100644
+--- a/helix-term/src/ui/editor.rs
++++ b/helix-term/src/ui/editor.rs
+@@ -44,6 +44,8 @@ pub struct EditorView {
+     spinners: ProgressSpinners,
+     /// Tracks if the terminal window is focused by reaction to terminal focus events
+     terminal_focused: bool,
++    /// Animated background around the text (see ui/backdrop.rs).
++    backdrop: std::cell::RefCell<super::backdrop::Backdrop>,
+ }
+ 
+ #[derive(Debug, Clone)]
+@@ -67,6 +69,7 @@ pub fn new(keymaps: Keymaps) -> Self {
+             completion: None,
+             spinners: ProgressSpinners::default(),
+             terminal_focused: true,
++            backdrop: std::cell::RefCell::new(super::backdrop::Backdrop::from_env()),
+         }
+     }
+ 
+@@ -216,6 +219,9 @@ pub fn render_view(
+             theme,
+             decorations,
+         );
++        self.backdrop
++            .borrow_mut()
++            .draw(doc, view_offset, inner, surface, theme);
+ 
+         // if we're not at the edge of the screen, draw a right border
+         if viewport.right() != view.area.right() {
+diff --git a/helix-term/src/ui/mod.rs b/helix-term/src/ui/mod.rs
+index dc7cd1d..ce24730 100644
+--- a/helix-term/src/ui/mod.rs
++++ b/helix-term/src/ui/mod.rs
+@@ -1,3 +1,4 @@
++mod backdrop;
+ mod completion;
+ mod document;
+ pub(crate) mod editor;

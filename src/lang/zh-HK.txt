@@ -1,0 +1,13 @@
+# Starlight Editor: zh-HK. Only what differs from zh-Hant; the rest comes from zh-Hant.
+Copy = 複製
+copied = 已複製
+copied the line = 已複製該行
+Folder = 資料夾
+no permission to open this folder = 沒有開啟此資料夾的權限
+can't open this folder: {e} = 無法開啟此資料夾：{e}
+Single Click Folders • Double Click Files to Open = 按一下開啟資料夾 • 按兩下開啟檔案
+[ File View ] = [ 檔案檢視 ]
+Icon View = 圖示檢視
+List View = 列表檢視
+Column View = 直欄檢視
+Icons = 圖示

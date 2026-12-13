@@ -1,0 +1,39 @@
+{
+  "name": "starlight-background",
+  "displayName": "Starlight Background",
+  "description": "A still nebula with twinkling stars and shooting stars behind your code, kept clear of the text.",
+  "version": "1.0.0",
+  "publisher": "helsing",
+  "license": "MIT",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Themes", "Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "starlight.install", "title": "Starlight: Install into VS Code" },
+      { "command": "starlight.remove", "title": "Starlight: Remove from VS Code" }
+    ],
+    "configuration": {
+      "title": "Starlight",
+      "properties": {
+        "starlight.sky": {
+          "type": "integer", "minimum": 0, "maximum": 7, "default": 0,
+          "description": "The sky, 1 to 7. 0 turns the background off."
+        },
+        "starlight.speed": {
+          "type": "integer", "minimum": 1, "maximum": 10, "default": 3,
+          "description": "Twinkle and shooting-star speed, 1 to 10."
+        },
+        "starlight.intensity": {
+          "type": "integer", "minimum": 1, "maximum": 10, "default": 10,
+          "description": "Nebula strength, 1 to 10."
+        },
+        "starlight.background": {
+          "type": "string", "default": "", "pattern": "^(#?[0-9a-fA-F]{6})?$",
+          "description": "A colour (#RRGGBB) to blend the nebula over. Empty: the theme's editor background."
+        }
+      }
+    }
+  }
+}

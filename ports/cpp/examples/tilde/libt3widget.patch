@@ -1,0 +1,72 @@
+diff -ru a/src/widgets/editwindow.cc b/src/widgets/editwindow.cc
+--- a/src/widgets/editwindow.cc
++++ b/src/widgets/editwindow.cc
+@@ -52,6 +52,7 @@
+ #include "t3widget/widgets/widget.h"
+ #include "t3widget/wrapinfo.h"
+ #include "t3window/terminal.h"
++#include "backdrop.h"  // the Starlight background
+ #include "t3window/window.h"
+ 
+ /* FIXME: implement Ctrl-up and Ctrl-down for shifting the window contents without the cursor. */
+@@ -201,6 +202,7 @@
+ 
+   impl->autocomplete_panel.reset(new autocomplete_panel_t(this));
+   impl->autocomplete_panel->connect_activate([this] { autocomplete_activated(); });
++  backdrop::add(this);
+ }
+ 
+ edit_window_t::edit_window_t(text_buffer_t *_text, const view_parameters_t *params)
+@@ -215,7 +217,10 @@
+   set_text(_text == nullptr ? new text_buffer_t() : _text, params);
+ }
+ 
+-edit_window_t::~edit_window_t() { delete impl->wrap_info; }
++edit_window_t::~edit_window_t() {
++  backdrop::remove(this);
++  delete impl->wrap_info;
++}
+ 
+ void edit_window_t::set_text(text_buffer_t *_text, const view_parameters_t *params) {
+   if (text == _text) {
+@@ -395,6 +400,8 @@
+       impl->edit_window.set_paint(i, 0);
+       impl->edit_window.clrtoeol();
+       text->paint_line(&impl->edit_window, impl->top_left.line + i, info);
++      backdrop::text_row(impl->edit_window, i, text->get_line_data(impl->top_left.line + i),
++                         info.leftcol, impl->tabsize, attributes.text);
+     }
+   } else {
+     text_coordinate_t end_coord = impl->wrap_info->get_end();
+@@ -422,6 +429,10 @@
+       impl->edit_window.set_paint(i, 0);
+       impl->edit_window.clrtoeol();
+       impl->wrap_info->paint_line(&impl->edit_window, draw_line, info);
++      if (impl->wrap_info->get_line_count(draw_line.line) == 1) {
++        backdrop::text_row(impl->edit_window, i, text->get_line_data(draw_line.line), 0,
++                           impl->tabsize, attributes.text);
++      }
+ 
+       if (draw_line.line == end_coord.line && draw_line.pos == end_coord.pos) {
+         /* Increase i, to make sure this line is not erased. */
+@@ -433,6 +444,9 @@
+   /* Clear the bottom part of the window (if applicable). */
+   impl->edit_window.set_paint(i, 0);
+   impl->edit_window.clrtobot();
++  for (int row = i; row < impl->edit_window.get_height(); row++) {
++    backdrop::paint_row(impl->edit_window, row, 0, 0, attributes.text);
++  }
+ 
+   impl->repaint_min = cursor.line;
+   impl->repaint_max = cursor.line;
+diff -ru a/src/widgets/menu.cc b/src/widgets/menu.cc
+--- a/src/widgets/menu.cc
++++ b/src/widgets/menu.cc
+@@ -11,7 +11,6 @@
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+-#include <ext/alloc_traits.h>
+ #include <memory>
+ #include <type_traits>
+ #include <utility>

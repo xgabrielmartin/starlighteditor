@@ -1,0 +1,8 @@
+# Starlight Editor: fr-CA. Only what differs from fr; the rest comes from fr.
+Keys & Mouse = Touches et souris
+Mouse = Souris
+Save = Enregistrer
+Paste = Coller
+Folder = Dossier
+Quit = Quitter
+Filter = Filtrer

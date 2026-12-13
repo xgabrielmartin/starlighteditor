@@ -1,0 +1,9 @@
+[package]
+name = "bgcore"
+version = "0.1.0"
+edition = "2021"
+description = "The Starlight background (star field and nebula) for text editors, no dependencies"
+license = "MIT"
+publish = false
+
+[dependencies]

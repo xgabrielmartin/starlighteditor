@@ -1,0 +1,65 @@
+diff -ruN a/src/Makefile.in b/src/Makefile.in
+--- a/src/Makefile.in
++++ b/src/Makefile.in
+@@ -1600,7 +1600,7 @@
+ LIBOBJS = @LIBOBJS@
+ LIBPMULTITHREAD = @LIBPMULTITHREAD@
+ LIBPTHREAD = @LIBPTHREAD@
+-LIBS = @LIBS@
++LIBS = @LIBS@ -lm
+ LIBSTDTHREAD = @LIBSTDTHREAD@
+ LIBTHREAD = @LIBTHREAD@
+ LIBUNISTRING_UNICASE_H = @LIBUNISTRING_UNICASE_H@
+diff -ruN a/src/definitions.h b/src/definitions.h
+--- a/src/definitions.h
++++ b/src/definitions.h
+@@ -65,6 +65,12 @@
+ #include <stdlib.h>
+ #include <sys/stat.h>
+ 
++/* The Starlight background reads the screen with the wide-character curses
++ * calls, which some systems (macOS) declare only when asked. */
++#ifndef NCURSES_WIDECHAR
++#define NCURSES_WIDECHAR 1
++#endif
++
+ #ifdef HAVE_NCURSES_H
+ #include <ncurses.h>
+ #else
+diff -ruN a/src/winio.c b/src/winio.c
+--- a/src/winio.c
++++ b/src/winio.c
+@@ -31,6 +31,10 @@
+ #include <wchar.h>
+ #endif
+ 
++/* The Starlight background (backdrop.c, included at the end of this file). */
++static void backdrop_draw(void);
++static int backdrop_wgetch(WINDOW *frame, bool timed);
++
+ #ifdef REVISION
+ #define BRANDING  REVISION
+ #else
+@@ -196,6 +200,7 @@
+ #endif
+ 
+ 	/* Before reading the first keycode, display any pending screen updates. */
++	backdrop_draw();
+ 	doupdate();
+ 
+ 	if (reveal_cursor && (!spotlighted || ISSET(SHOW_CURSOR) || currmenu == MSPELL) &&
+@@ -219,7 +224,7 @@
+ 		input = wgetch(frame);
+ #else
+ 		if (!the_window_resized)
+-			input = wgetch(frame);
++			input = backdrop_wgetch(frame, timed);
+ 		if (the_window_resized) {
+ 			regenerate_screen();
+ 			input = THE_WINDOW_RESIZED;
+@@ -3724,3 +3729,5 @@
+ 	draw_all_subwindows();
+ }
+ #endif /* ENABLE_EXTRA */
++
++#include "backdrop.c"

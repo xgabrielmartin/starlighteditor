@@ -1,0 +1,12 @@
+# Starlight Editor: es-419 (Latin America). Only what differs from es; the rest comes from es.
+Copy = Copiar
+Mouse = Mouse
+Keys & Mouse = Teclas y mouse
+File = Archivo
+Folder = Carpeta
+Delete = Borrar
+Delete Theme… = Borrar tema…
+Delete the theme {name}? = ¿Borrar el tema {name}?
+deleted theme {name} = tema {name} borrado
+couldn't delete the theme: {e} = no se pudo borrar el tema: {e}
+redraw the whole screen = volver a dibujar toda la pantalla

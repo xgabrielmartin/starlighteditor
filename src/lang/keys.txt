@@ -1,0 +1,206 @@
+not valid UTF-8: odd bytes are shown as � and will be saved that way
+type a line number
+Esc to Exit
+nothing to undo
+nothing to redo
+nothing cut yet (Ctrl+K cuts a line)
+search wrapped around
+couldn't open {name}: {e}
+saved {name}
+couldn't save: {e}
+{name} already exists
+background: {name}
+intensity {v}/10 (background is off: F5 turns it on)
+intensity {v}
+speed {v}
+"{text}" not found
+replaced {n}
+{name} isn't a valid file name
+couldn't rename: {e}
+renamed to {name}
+couldn't save {name}: {e}
+New
+Open…
+Save
+Save As…
+Quit
+Undo
+Redo
+Cut
+Copy
+Paste
+Cut Line
+Uncut
+Select All
+[ Navigation ]
+WASD
+Indent
+Outdent
+Find…
+Find Next
+Find Previous
+Replace…
+Go to Line…
+Line Numbers
+Soft Wrap
+Enable Opacity
+[ Cursor ]
+Line
+Block
+Underscore
+Speed
+Slower
+Faster
+[ File View ]
+Icon View
+List View
+Column View
+Next Background
+Brighter Background
+Fainter Background
+Off
+Intensity
+Brighter
+Fainter
+Choose Theme…
+Edit Theme Colors…
+Rename Theme…
+Delete Theme…
+window too small
+F1 Help
+NAV
+Col
+Ln
+Find
+Replace
+All
+no matches
+1 match
+Keys & Mouse
+Yes
+No
+Cancel
+Delete
+Choose Theme
+Search
+no themes match
+type to filter · ↑↓ preview · Enter keeps
+Keep
+Theme Colors
+Palette
+↑↓ row · click a swatch, or Enter to type #hex · Del resets
+Name
+Save as New Theme…
+Reset Row
+{n} matches
+version {v}
+Save changes to {name}?
+Delete the theme {name}?
+Folder
+File
+no permission to open this folder
+just now
+Open
+Icons
+List
+Columns
+Filter
+Single Click Folders • Double Click Files to Open
+Size
+Modified
+Kind
+empty
+{name} file
+can't open this folder: {e}
+{n} min ago
+{n} h ago
+{name} looks like a binary file; open it again to edit anyway
+{n} items
+{n} items (+{m} not shown)
+type a colour like #1e90ff
+theme: {name}
+saved theme {name}
+couldn't save the theme: {e}
+{name} (mine)
+there is already a theme called {name}
+saved new theme {name}
+renamed {old} to {name}
+couldn't rename the theme: {e}
+deleted theme {name}
+couldn't delete the theme: {e}
+usage: se [FILE]\n\nStarlight Editor, a terminal text editor. Press F1 inside for keys.\n(`sedit` works the same as `se`.)
+Edit
+View
+Theme
+Background
+About
+open (file browser), save; F12 save as, Ctrl+Shift+N new
+undo, redo (Ctrl+Y redoes too)
+cut the line (again: add the next), uncut
+previous page, next page
+cut, copy, paste (whole line if nothing selected)
+select all
+find, next, previous
+replace: Tab switches fields, Enter replaces one, Alt+Enter all
+go to line
+Shift+arrows
+select
+Ctrl/Alt+arrows
+move by word
+indent, outdent
+open the menus with the keyboard
+cursor blinks slower, faster
+choose a theme (live preview)
+next background: off, Starlight 1-7
+background fainter, brighter
+background slower, faster
+WASD mode: W A S D move, Q E by word, Shift selects; Esc or F4 leaves
+redraw the whole screen
+quit
+Mouse
+click, drag
+place the cursor, select
+double, triple click
+select a word, a line
+line numbers
+click or drag to select whole lines
+scrollbar
+click or drag; wheel scrolls (Shift for sideways)
+Save as
+Tab completes · Enter saves · Esc cancels
+Go to line
+Enter goes · Esc cancels
+Rename theme
+Enter renames · Esc cancels
+background
+plain text
+selected text
+off
+Text
+Selection
+Keywords
+Commands
+Types
+Attributes
+Variables
+Values
+Numbers
+Strings
+Characters
+Comments
+Jan
+Feb
+Mar
+Apr
+May
+Jun
+Jul
+Aug
+Sep
+Oct
+Nov
+Dec
+copied
+copied the line
+untitled
+Plain Text

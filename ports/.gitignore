@@ -1,0 +1,6 @@
+rust/target/
+rust/Cargo.lock
+c/test_golden
+c/demo
+cpp/test_golden
+elisp/*.elc

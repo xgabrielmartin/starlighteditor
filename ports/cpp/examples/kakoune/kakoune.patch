@@ -1,0 +1,44 @@
+diff --git a/src/terminal_ui.cc b/src/terminal_ui.cc
+index b74c57a7..d3fb9417 100644
+--- a/src/terminal_ui.cc
++++ b/src/terminal_ui.cc
+@@ -580,6 +580,9 @@ void TerminalUI::draw(const DisplayBuffer& display_buffer,
+     while (line_index < dim.line + line_offset)
+         m_window.draw(line_index++, padding, face);
+ 
++    m_backdrop.capture(m_window, (int)line_offset, (int)dim.line, (int)display_buffer.lines().size(),
++                       default_face, [this] { redraw(false); });
++
+     m_cursor_pos = cursor_pos;
+ 
+     m_dirty = true;
+@@ -1604,6 +1607,8 @@ void TerminalUI::set_ui_options(const Options& options)
+     }
+ 
+     m_info_max_width = find("terminal_info_max_width").map(str_to_int_ifp).value_or(0);
++
++    m_backdrop.configure(find);
+ }
+ 
+ }
+diff --git a/src/terminal_ui.hh b/src/terminal_ui.hh
+index 113870e0..ca206fe4 100644
+--- a/src/terminal_ui.hh
++++ b/src/terminal_ui.hh
+@@ -2,6 +2,7 @@
+ #define terminal_hh_INCLUDED
+ 
+ #include "array_view.hh"
++#include "backdrop.hh"
+ #include "coord.hh"
+ #include "display_buffer.hh"
+ #include "event_manager.hh"
+@@ -171,6 +172,8 @@ private:
+ 
+     bool m_dirty = false;
+ 
++    Backdrop m_backdrop;
++
+     bool m_resize_pending = false;
+     void set_resize_pending();
+ 

@@ -1,0 +1,10 @@
+diff --git a/internal/display/bufwindow.go b/internal/display/bufwindow.go
+index ddbb044c..c6733cce 100644
+--- a/internal/display/bufwindow.go
++++ b/internal/display/bufwindow.go
+@@ -900,4 +900,5 @@ func (w *BufWindow) Display() {
+ 	w.displayStatusLine()
+ 	w.displayScrollBar()
+ 	w.displayBuffer()
++	w.displayBackdrop()
+ }

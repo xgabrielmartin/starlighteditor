@@ -1,0 +1,3 @@
+# Starlight Editor: en-GB. Only what differs from the US English in the program.
+Edit Theme Colors… = Edit Theme Colours…
+Theme Colors = Theme Colours

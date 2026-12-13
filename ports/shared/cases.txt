@@ -1,0 +1,106 @@
+# Test cases for every port. Format: see SPEC.md, section 7.
+# Each frame is advance(1/24, speed); at each snap frame the port paints and
+# applies the line rule to the lines below.
+
+case stars_sky1
+kind stars
+size 40 12
+seed 7
+intensity 10
+speed 3
+sky 1
+transparent 0
+base 101c14
+tab 4
+snap 1 48
+lines
+int main(void)
+{
+    return 0;
+}
+end
+
+case stars_meteors
+kind stars
+size 48 14
+seed 5
+intensity 10
+speed 10
+sky 2
+transparent 0
+base 000000
+tab 4
+snap 50 56 64 80
+lines
+end
+
+case stars_black
+kind stars
+size 40 12
+seed 9
+intensity 8
+speed 5
+sky 3
+transparent 0
+base 101c14
+tab 4
+snap 24
+lines
+end
+
+case stars_green_transparent
+kind stars
+size 40 12
+seed 12
+intensity 7
+speed 4
+sky 6
+transparent 1
+base 101c14
+tab 4
+snap 24
+lines
+  # comment
+end
+
+case stars_sky4
+kind stars
+size 32 10
+seed 1
+intensity 5
+speed 6
+sky 4
+transparent 0
+base 282a36
+tab 4
+snap 10
+lines
+end
+
+case stars_sky5
+kind stars
+size 32 10
+seed 2
+intensity 10
+speed 6
+sky 5
+transparent 0
+base 000000
+tab 4
+snap 10
+lines
+end
+
+case stars_sky7
+kind stars
+size 32 10
+seed 4
+intensity 3
+speed 6
+sky 7
+transparent 0
+base ffffff
+tab 4
+snap 10
+lines
+end

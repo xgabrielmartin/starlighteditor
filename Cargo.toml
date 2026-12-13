@@ -1,0 +1,41 @@
+[package]
+name = "starlight-editor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+description = "A mature intuitive terminal text editor built in rust + ratatui that aims to be somewhere between nano and vim, full mouse support, menus, animated starry backgrounds and 900 themes."
+license = "MIT"
+repository = "https://github.com/xgabrielmartin/starlighteditor"
+homepage = "https://github.com/xgabrielmartin/starlighteditor"
+readme = "README.md"
+build = "build.rs"
+keywords = ["editor", "terminal", "tui", "text", "starlight"]
+exclude = ["/target", "/.gitignore", "/.github", "/images", "/tools", "/ports", "/starlight.png"]
+categories = ["command-line-utilities", "text-editors"]
+
+[lib]
+name = "starlighteditor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "se"
+path = "src/main.rs"
+
+[[bin]]
+name = "sedit"
+path = "src/bin/sedit.rs"
+
+[dependencies]
+ratatui = "0.30"
+crossterm = "0.29"
+syntect = { version = "5", default-features = false, features = ["default-fancy"] }
+unicode-width = "0.2"
+unicode-segmentation = "1"
+two-face = { version = "0.5", default-features = false, features = ["syntect-default-fancy"] }
+anyhow = "1"
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+dirs = "7"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

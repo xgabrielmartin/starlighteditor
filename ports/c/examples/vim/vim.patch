@@ -1,0 +1,58 @@
+diff --git a/src/Makefile b/src/Makefile
+index 1a03bf7..f068c38 100644
+--- a/src/Makefile
++++ b/src/Makefile
+@@ -1502,6 +1502,8 @@ include testdir/Make_all.mak
+ #	       ALL_SRC: source files used for make depend and make lint
+ 
+ BASIC_SRC = \
++	backdrop.c \
++	bgcore.c \
+ 	alloc.c \
+ 	arabic.c \
+ 	arglist.c \
+@@ -1691,6 +1693,8 @@ LINT_SRC = $(BASIC_SRC) $(GUI_SRC) \
+ #LINT_SRC = $(BASIC_SRC)
+ 
+ OBJ_COMMON = \
++	objects/backdrop.o \
++	objects/bgcore.o \
+ 	objects/alloc.o \
+ 	objects/arabic.o \
+ 	objects/arglist.o \
+@@ -3324,6 +3328,12 @@ objects/digraph.o: digraph.c
+ objects/drawline.o: drawline.c
+ 	$(CCC) -o $@ drawline.c
+ 
++objects/backdrop.o: backdrop.c bgcore.h vim.h auto/config.h auto/osdef.h
++	$(CCC) -o $@ backdrop.c
++
++objects/bgcore.o: bgcore.c bgcore.h
++	$(CCC) -o $@ bgcore.c
++
+ objects/drawscreen.o: drawscreen.c
+ 	$(CCC) -o $@ drawscreen.c
+ 
+diff --git a/src/drawscreen.c b/src/drawscreen.c
+index 7688429..42e77a7 100644
+--- a/src/drawscreen.c
++++ b/src/drawscreen.c
+@@ -65,6 +65,8 @@
+ 
+ #include "vim.h"
+ 
++void backdrop_draw(void);	// backdrop.c
++
+ static void win_update(win_T *wp);
+ #ifdef FEAT_STL_OPT
+ static void redraw_custom_statusline(win_T *wp);
+@@ -407,6 +409,9 @@ update_screen(int type_arg)
+ 	term_did_update_window(wp);
+ #endif
+ 
++    // Animated background around the text (backdrop.c).
++    backdrop_draw();
++
+     after_updating_screen(TRUE);
+ 
+     // Clear or redraw the command line.  Done last, because scrolling may
