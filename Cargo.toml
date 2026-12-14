@@ -1,6 +1,6 @@
 [package]
 name = "starlight-editor"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.90"
 description = "A mature intuitive terminal text editor built in rust + ratatui that aims to be somewhere between nano and vim, full mouse support, menus, animated starry backgrounds and 900 themes."
@@ -10,7 +10,7 @@ homepage = "https://github.com/xgabrielmartin/starlighteditor"
 readme = "README.md"
 build = "build.rs"
 keywords = ["editor", "terminal", "tui", "text", "starlight"]
-exclude = ["/target", "/.gitignore", "/.github", "/images", "/tools", "/ports", "/starlight.png"]
+exclude = ["/target", "/.gitignore", "/.github", "/images", "/tools", "/ports", "/starlight.gif"]
 categories = ["command-line-utilities", "text-editors"]
 
 [lib]

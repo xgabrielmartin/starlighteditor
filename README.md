@@ -3,7 +3,7 @@
 A mature intuitive terminal text editor built with [rust](https://rustup.rs/) + [ratatui](https://ratatui.rs/) that aims to be somewhere between nano and vim, full mouse support, menus, animated starry backgrounds and 900 themes.
 Everything works with the mouse or the keyboard alone.
 
-![Starlight Editor with a Starlight sky behind it](starlight.png)
+![Starlight Editor with a Starlight sky behind it](starlight.gif)
 
 - **Menu bar** (File, Edit, View, Theme, Background, About) with drop-down menus that
   light up under the pointer; click, or press-drag-release, or F2 and arrows

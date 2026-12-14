@@ -55,7 +55,10 @@ impl Kind {
         }
     }
     pub fn next(self) -> Kind {
-        Kind::all().skip_while(|&k| k != self).nth(1).unwrap_or(Kind::Off)
+        match self {
+            Kind::Off => Kind::Galaxy(0),
+            Kind::Galaxy(n) => Kind::Galaxy((n + 1) % SKIES.len() as u8),
+        }
     }
     pub fn index(self) -> usize {
         match self {
@@ -770,13 +773,13 @@ mod sky_tests {
 
     #[test]
     fn galaxies_cycle_and_keep_their_own_levels() {
-        let mut k = Kind::Off;
-        let mut seen = vec![k];
-        for _ in 0..KINDS_COUNT {
+        assert_eq!(Kind::Off.next(), Kind::Galaxy(0), "F5 from Off goes to Starlight 1");
+        let mut k = Kind::Galaxy(0);
+        for _ in 0..KINDS_COUNT * 2 {
             k = k.next();
-            seen.push(k);
+            assert_ne!(k, Kind::Off, "F5 never lands on Off");
         }
-        assert_eq!(seen.first(), seen.last(), "F5 comes back round to Off");
+        assert_eq!(Kind::Galaxy(6).next(), Kind::Galaxy(0), "F5 wraps Starlight 7 to Starlight 1");
         assert_eq!(Kind::parse("galaxy7"), Some(Kind::Galaxy(3)), "old names still load");
         assert_eq!(Kind::parse("starlight4"), Some(Kind::Galaxy(3)));
         assert_eq!(Kind::parse("Starlight 4"), Some(Kind::Galaxy(3)));
