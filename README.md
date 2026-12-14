@@ -27,12 +27,7 @@ Everything works with the mouse or the keyboard alone.
   an adjustable blink speed
 - **Line numbers,** undo and redo, cut, copy, paste (system clipboard), find,
   go to line, indent and outdent
-- **Animated backgrounds,** drawn faintly behind the text:
-  - *Starlight 1*: a twinkling star field and nebula, with the odd meteor
-  - *Starlight 2 to Starlight 7*: six more skies made from night-sky photos,
-    each shrunk to a 168×112 grid and stored in `src/skies/`
-  - all with live **intensity** and **speed** controls, capped at 24 frames a
-    second, and only changed cells are sent to the terminal
+- Animated night-sky backgrounds drawn faintly behind the text, with adjustable intensity and speed.
 
 ## Platforms
 
@@ -89,7 +84,9 @@ end
 Then `brew install xgabrielmartin/tap/starlighteditor`; the command is `se` (`sedit` also works). Get the checksum with
 `curl -sL <url> | shasum -a 256` after tagging the release.
 
-## Use the Starlight background in your editor
+## Ports
+
+Use the Starlight background in your editor.
 
 The Starlight background is also ported to other editors. Each port is written in the language its editor is written in or scripted with, so it fits in natively, with no dependencies beyond that language's standard library.
 

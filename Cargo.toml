@@ -1,6 +1,6 @@
 [package]
 name = "starlight-editor"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 rust-version = "1.90"
 description = "A mature intuitive terminal text editor built in rust + ratatui that aims to be somewhere between nano and vim, full mouse support, menus, animated starry backgrounds and 900 themes."
