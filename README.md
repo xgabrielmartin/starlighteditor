@@ -84,6 +84,16 @@ end
 Then `brew install xgabrielmartin/tap/starlighteditor`; the command is `se` (`sedit` also works). Get the checksum with
 `curl -sL <url> | shasum -a 256` after tagging the release.
 
+## Getting started
+
+Run `se` in a terminal for an empty file, or `se notes.txt` to open a file (or start a new one). `sedit` works the same.
+
+- Type to write; move with the arrow keys or the mouse.
+- Ctrl+S saves, Ctrl+O opens another file, Ctrl+Q quits (it asks first if there are unsaved changes).
+- Click the menu bar at the top, or press F2, to reach everything else.
+- Ctrl+T picks a theme. F5 switches the starry background, F6 and F7 make it fainter or brighter.
+- F1 shows every key and mouse action inside the editor; the full list is under [Keys](#keys) below.
+
 ## Ports
 
 Use the Starlight background in your editor.
