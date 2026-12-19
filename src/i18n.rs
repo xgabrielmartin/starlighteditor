@@ -190,7 +190,7 @@ mod platform {
         fn CFRelease(cf: CFTypeRef);
     }
 
-    fn preferred() -> Vec<String> {
+    pub(crate) fn preferred() -> Vec<String> {
         let mut out = Vec::new();
         unsafe {
             let list = CFLocaleCopyPreferredLanguages();
@@ -219,7 +219,7 @@ mod platform {
         fn GetUserPreferredUILanguages(flags: u32, count: *mut u32, buffer: *mut u16, size: *mut u32) -> i32;
     }
 
-    fn preferred() -> Vec<String> {
+    pub(crate) fn preferred() -> Vec<String> {
         let (mut count, mut size) = (0u32, 0u32);
         unsafe {
             if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, std::ptr::null_mut(), &mut size) == 0 || size == 0 {

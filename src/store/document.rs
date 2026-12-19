@@ -102,7 +102,7 @@ fn write_safely(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
