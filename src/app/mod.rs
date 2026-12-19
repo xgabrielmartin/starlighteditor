@@ -209,7 +209,7 @@ pub enum Mode {
     ThemePicker,
     ThemeEditor,
     ConfirmDelete,
-    StatusEdit(bool),
+    StatusEdit(StatusField),
     RenameFile,
     Browser,
 }
@@ -221,6 +221,44 @@ enum Drag {
     Words(Pos, Pos),
     Lines(usize),
     Thumb(u16),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StatusField {
+    Line,
+    Column,
+}
+
+pub(crate) struct Message {
+    text: String,
+    at: Instant,
+}
+
+struct Click {
+    at: Instant,
+    x: u16,
+    y: u16,
+    count: u8,
+}
+
+struct MeterDrag {
+    meter: Meter,
+    origin: u16,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct NameBox {
+    pub(crate) x: u16,
+    pub(crate) start: usize,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct LayerKey {
+    pub(crate) stamp: u64,
+    pub(crate) kind: Kind,
+    pub(crate) intensity: u8,
+    pub(crate) dim: u32,
+    pub(crate) see_through: bool,
 }
 
 pub struct Layout {
@@ -257,11 +295,11 @@ pub struct App {
     last_input: Instant,
     caret_was_on: bool,
     last_scroll: Option<Instant>,
-    pub name_box: Option<(u16, usize)>,
+    pub name_box: Option<NameBox>,
     name_drag: bool,
     pub backdrop: Backdrop,
     pub layer: Vec<background::Cell>,
-    pub layer_key: Option<(u64, Kind, u8, u32, bool)>,
+    pub layer_key: Option<LayerKey>,
     pub transparent: bool,
     pub line_numbers: bool,
     pub soft_wrap: bool,
@@ -277,13 +315,13 @@ pub struct App {
     pub find_case: bool,
     pub find_count: Option<usize>,
     find_origin: Pos,
-    pub message: Option<(String, Instant)>,
+    pub message: Option<Message>,
     pub hits: Vec<(Rect, Target)>,
     pub hover: Option<Target>,
     drag: Option<Drag>,
-    meter_drag: Option<(Meter, u16)>,
+    meter_drag: Option<MeterDrag>,
     mouse: (u16, u16),
-    last_click: Option<(Instant, u16, u16, u8)>,
+    last_click: Option<Click>,
     pub scroll_y: usize,
     pub scroll_sub: usize,
     pub scroll_x: usize,
@@ -387,11 +425,11 @@ impl App {
     }
 
     pub fn say(&mut self, s: impl Into<String>) {
-        self.message = Some((s.into(), Instant::now()));
+        self.message = Some(Message { text: s.into(), at: Instant::now() });
     }
 
     pub fn message_text(&self) -> Option<&str> {
-        self.message.as_ref().filter(|(_, at)| at.elapsed() < MESSAGE_FOR).map(|(m, _)| m.as_str())
+        self.message.as_ref().filter(|m| m.at.elapsed() < MESSAGE_FOR).map(|m| m.text.as_str())
     }
 
     fn animating(&self) -> bool {
@@ -433,8 +471,8 @@ impl App {
                 wait = wait.min(left + Duration::from_millis(5));
             }
         }
-        if let Some((_, at)) = &self.message {
-            let left = MESSAGE_FOR.saturating_sub(at.elapsed());
+        if let Some(m) = &self.message {
+            let left = MESSAGE_FOR.saturating_sub(m.at.elapsed());
             if !left.is_zero() {
                 wait = wait.min(left + Duration::from_millis(5));
             }
@@ -473,7 +511,7 @@ impl App {
             self.drag_to(x, y);
             redraw = true;
         }
-        if self.message.as_ref().is_some_and(|(_, at)| at.elapsed() >= MESSAGE_FOR) {
+        if self.message.as_ref().is_some_and(|m| m.at.elapsed() >= MESSAGE_FOR) {
             self.message = None;
             redraw = true;
         }
@@ -1331,10 +1369,10 @@ impl App {
                 }
                 return;
             }
-            Mode::StatusEdit(col) => {
+            Mode::StatusEdit(field) => {
                 match k.code {
                     KeyCode::Esc => self.mode = Mode::Edit,
-                    KeyCode::Enter => self.status_jump(col),
+                    KeyCode::Enter => self.status_jump(field),
                     KeyCode::Char(c) if !c.is_ascii_digit() => {}
                     _ => {
                         self.input.key(&k);
@@ -1808,8 +1846,8 @@ impl App {
                     self.input.move_to(at, true);
                     return true;
                 }
-                if let Some((meter, x0)) = self.meter_drag {
-                    let v = (i32::from(m.column) - i32::from(x0) + 1).clamp(1, i32::from(background::LEVELS)) as u8;
+                if let Some(MeterDrag { meter, origin }) = self.meter_drag {
+                    let v = (i32::from(m.column) - i32::from(origin) + 1).clamp(1, i32::from(background::LEVELS)) as u8;
                     self.set_level(meter, v);
                     return true;
                 }
@@ -1870,10 +1908,10 @@ impl App {
     pub(crate) fn click_count(&mut self, x: u16, y: u16) -> u8 {
         let now = Instant::now();
         let n = match self.last_click {
-            Some((t, lx, ly, n)) if now.duration_since(t) < DOUBLE_CLICK && (lx, ly) == (x, y) => n % 3 + 1,
+            Some(Click { at, x: lx, y: ly, count }) if now.duration_since(at) < DOUBLE_CLICK && (lx, ly) == (x, y) => count % 3 + 1,
             _ => 1,
         };
-        self.last_click = Some((now, x, y, n));
+        self.last_click = Some(Click { at: now, x, y, count: n });
         n
     }
 
@@ -1890,7 +1928,7 @@ impl App {
                 }
                 Some(Target::MeterCell(m, v)) if button == MouseButton::Left => {
                     self.set_level(m, v);
-                    self.meter_drag = Some((m, x + 1 - u16::from(v)));
+                    self.meter_drag = Some(MeterDrag { meter: m, origin: x + 1 - u16::from(v) });
                 }
                 Some(Target::MenuItem(_) | Target::MenuBox | Target::MeterCell(..)) => {}
                 _ => self.menu = None,
@@ -1918,10 +1956,10 @@ impl App {
                 return;
             }
         }
-        if let Mode::StatusEdit(col) = self.mode {
+        if let Mode::StatusEdit(field) = self.mode {
             match target {
-                Some(Target::StatusLn) if col => self.status_edit(false),
-                Some(Target::StatusCol) if !col => self.status_edit(true),
+                Some(Target::StatusLn) if field == StatusField::Column => self.status_edit(StatusField::Line),
+                Some(Target::StatusCol) if field == StatusField::Line => self.status_edit(StatusField::Column),
                 Some(Target::StatusLn | Target::StatusCol) => {}
                 _ => self.mode = Mode::Edit,
             }
@@ -1974,8 +2012,8 @@ impl App {
                 self.input.set(&n);
             }
             Some(Target::StatusHelp) => self.mode = Mode::Help,
-            Some(Target::StatusLn) => self.status_edit(false),
-            Some(Target::StatusCol) => self.status_edit(true),
+            Some(Target::StatusLn) => self.status_edit(StatusField::Line),
+            Some(Target::StatusCol) => self.status_edit(StatusField::Column),
             Some(Target::BarToggle) => {
                 self.find_case = !self.find_case;
                 self.find_live();
@@ -2083,7 +2121,7 @@ impl App {
     }
 
     fn name_index(&self, x: u16) -> usize {
-        let (x0, start) = self.name_box.unwrap_or((1, 0));
+        let NameBox { x: x0, start } = self.name_box.unwrap_or(NameBox { x: 1, start: 0 });
         let mut at = start;
         let mut cx = x0;
         for ch in self.input.text.chars().skip(start) {
@@ -2097,16 +2135,16 @@ impl App {
         at
     }
 
-    fn status_edit(&mut self, col: bool) {
-        self.mode = Mode::StatusEdit(col);
+    fn status_edit(&mut self, field: StatusField) {
+        self.mode = Mode::StatusEdit(field);
         self.input.set("");
     }
 
-    fn status_jump(&mut self, col: bool) {
+    fn status_jump(&mut self, field: StatusField) {
         self.mode = Mode::Edit;
         let Ok(n) = self.input.text.trim().parse::<usize>() else { return };
         let n = n.max(1) - 1;
-        if col {
+        if field == StatusField::Column {
             let line = self.doc.cursor.line;
             let c = col_at_display(&self.doc.lines[line], n);
             self.doc.move_to(Pos::new(line, c), false);

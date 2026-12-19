@@ -48,9 +48,9 @@ pub(crate) fn parse(text: &str, mut s: Settings) -> Settings {
                     let slot = &mut s.levels[kind.index()];
                     for name in [kind.key(), old] {
                         if k == format!("{name}_intensity") {
-                            slot.0 = level().unwrap_or(slot.0);
+                            slot.intensity = level().unwrap_or(slot.intensity);
                         } else if k == format!("{name}_speed") {
-                            slot.1 = level().unwrap_or(slot.1);
+                            slot.speed = level().unwrap_or(slot.speed);
                         }
                     }
                 }
@@ -66,7 +66,7 @@ pub(crate) fn render(s: &Settings) -> String {
         s.background.key(),
         Kind::all()
             .skip(1)
-            .map(|k| format!("{0}_intensity={1}\n{0}_speed={2}\n", k.key(), s.levels[k.index()].0, s.levels[k.index()].1))
+            .map(|k| format!("{0}_intensity={1}\n{0}_speed={2}\n", k.key(), s.levels[k.index()].intensity, s.levels[k.index()].speed))
             .collect::<String>(),
         s.line_numbers,
         s.soft_wrap,
@@ -84,7 +84,7 @@ pub(crate) fn render(s: &Settings) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::background::DEFAULT_LEVELS;
+    use crate::domain::background::{Levels, DEFAULT_LEVELS};
 
     fn defaults() -> Settings {
         Settings {
@@ -108,7 +108,7 @@ mod tests {
         let text = "background=starlight3\nstarlight3_intensity=12\nstarlight3_speed=0\nline_numbers=no\nsoft_wrap=yes\npause_while_typing=false\ntheme=edit\ntransparent=1\nfile_view=column\nshow_hidden_files=true\ncursor=underscore\ncursor_blink=7\nlanguage=de\n";
         let s = parse(text, defaults());
         assert_eq!(s.background, Kind::Galaxy(2));
-        assert_eq!(s.levels[Kind::Galaxy(2).index()], (10, 1));
+        assert_eq!(s.levels[Kind::Galaxy(2).index()], Levels { intensity: 10, speed: 1 });
         assert!(s.line_numbers && !s.soft_wrap && !s.pause_while_typing && s.transparent && s.show_hidden_files);
         assert_eq!((s.theme.as_str(), s.file_view, s.cursor, s.cursor_blink, s.language.as_str()), ("Starlight", FileView::Column, CaretShape::Underscore, 7, "de"));
         let out = render(&s);

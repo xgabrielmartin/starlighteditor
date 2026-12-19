@@ -1,4 +1,4 @@
-use crate::domain::background::{Kind, KINDS_COUNT};
+use crate::domain::background::{Kind, Levels, KINDS_COUNT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CaretShape {
@@ -48,7 +48,7 @@ impl FileView {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Settings {
     pub(crate) background: Kind,
-    pub(crate) levels: [(u8, u8); KINDS_COUNT],
+    pub(crate) levels: [Levels; KINDS_COUNT],
     pub(crate) line_numbers: bool,
     pub(crate) soft_wrap: bool,
     pub(crate) pause_while_typing: bool,

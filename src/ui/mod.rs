@@ -6,7 +6,7 @@ use ratatui::style::Color;
 use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
-use crate::app::{App, Layout, Meter, Mode, PromptKind, Target, MENUS, METER_LABEL};
+use crate::app::{App, LayerKey, Layout, Meter, Mode, NameBox, PromptKind, StatusField, Target, MENUS, METER_LABEL};
 use crate::domain::background::LEVELS;
 use crate::domain::text::{cluster_width, clusters, display_col};
 use crate::i18n::t;
@@ -146,7 +146,7 @@ fn draw_all(buf: &mut Buffer, app: &mut App, area: Rect) -> Option<(u16, u16)> {
     app.backdrop.resize(layer_w as usize, (area.height - 2) as usize);
     let dim: f32 = 1.0;
     let b = &app.backdrop;
-    let key = (b.stamp, b.kind, b.intensity(), dim.to_bits(), app.see_through());
+    let key = LayerKey { stamp: b.stamp, kind: b.kind, intensity: b.intensity(), dim: dim.to_bits(), see_through: app.see_through() };
     let mut layer = std::mem::take(&mut app.layer);
     if app.layer_key != Some(key) {
         app.backdrop.transparent = app.see_through();
@@ -390,8 +390,8 @@ fn draw_status(buf: &mut Buffer, app: &mut App, p: &Palette) {
         right = put_right(buf, right, y, &t(" NAV "), p.accent_fg, p.accent).saturating_sub(2);
     }
     let mut caret = None;
-    for (label, value, target, is_col) in [(format!(", {} ", t("Col")), col, Target::StatusCol, true), (format!("{} ", t("Ln")), c.line + 1, Target::StatusLn, false)] {
-        let editing = app.mode == Mode::StatusEdit(is_col);
+    for (label, value, target, field) in [(format!(", {} ", t("Col")), col, Target::StatusCol, StatusField::Column), (format!("{} ", t("Ln")), c.line + 1, Target::StatusLn, StatusField::Line)] {
+        let editing = app.mode == Mode::StatusEdit(field);
         let text = value.to_string();
         let w = if editing { (app.input.text.width() as u16 + 2).max(6) } else { text.width() as u16 };
         let x = right.saturating_sub(w);
@@ -413,7 +413,7 @@ fn draw_status(buf: &mut Buffer, app: &mut App, p: &Palette) {
             let w = (app.input.text.width() as u16 + 3).clamp(4, room.max(4));
             let (caret, start) = draw_input_at(buf, 0, y, w, &app.input, p);
             app.status_caret = Some(caret);
-            app.name_box = Some((1, start));
+            app.name_box = Some(NameBox { x: 1, start });
             (w, w)
         } else {
             let hot = app.hover == Some(Target::StatusName);

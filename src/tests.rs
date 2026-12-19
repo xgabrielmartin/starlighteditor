@@ -411,7 +411,7 @@ mod rename_tests {
         assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Galaxy(4));
         assert_eq!(app.backdrop.kind.name(), "Starlight 5");
         assert_eq!((app.backdrop.intensity(), app.backdrop.speed()), (6, 2));
-        assert_eq!(app.backdrop.levels[crate::domain::background::Kind::Galaxy(0).index()].1, 9, "Galaxy's speed is now Starlight 1's");
+        assert_eq!(app.backdrop.levels[crate::domain::background::Kind::Galaxy(0).index()].speed, 9, "Galaxy's speed is now Starlight 1's");
         app.save_settings();
         let saved = std::fs::read_to_string(dir.join("starlighteditor/settings")).unwrap();
         assert!(saved.contains("background=starlight5") && saved.contains("starlight5_speed=2") && !saved.contains("galaxy"), "{saved}");

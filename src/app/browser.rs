@@ -22,6 +22,12 @@ pub enum SortKey {
     Kind,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Sort {
+    pub(crate) key: SortKey,
+    pub(crate) ascending: bool,
+}
+
 pub(crate) fn entry_kind(e: &Entry) -> String {
     if e.is_dir {
         return t("Folder");
@@ -43,7 +49,7 @@ pub struct Listing {
     pub offset: usize,
 }
 
-pub fn read_listing(dir: &Path, hidden: bool, sort: (SortKey, bool)) -> Listing {
+pub fn read_listing(dir: &Path, hidden: bool, sort: Sort) -> Listing {
     let mut l = Listing { dir: dir.to_path_buf(), ..Listing::default() };
     match listing::read_dir(dir, hidden, CAP) {
         Ok(contents) => {
@@ -60,7 +66,7 @@ pub fn read_listing(dir: &Path, hidden: bool, sort: (SortKey, bool)) -> Listing 
     l
 }
 
-fn sort_entries(v: &mut [Entry], (key, asc): (SortKey, bool)) {
+fn sort_entries(v: &mut [Entry], Sort { key, ascending }: Sort) {
     v.sort_by(|a, b| {
         let dirs = b.is_dir.cmp(&a.is_dir);
         let by = match key {
@@ -69,7 +75,7 @@ fn sort_entries(v: &mut [Entry], (key, asc): (SortKey, bool)) {
             SortKey::Modified => a.modified.cmp(&b.modified),
             SortKey::Kind => entry_kind(a).cmp(&entry_kind(b)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
         };
-        dirs.then(if asc { by } else { by.reverse() })
+        dirs.then(if ascending { by } else { by.reverse() })
     });
 }
 
@@ -80,7 +86,7 @@ pub struct Browser {
     pub preview: Option<Listing>,
     pub filter: Input,
     pub hidden: bool,
-    pub sort: (SortKey, bool),
+    pub sort: Sort,
     pub rows: usize,
     pub per_row: usize,
     pub binary_ok: Option<PathBuf>,
@@ -96,7 +102,7 @@ impl Browser {
             preview: None,
             filter: Input::default(),
             hidden,
-            sort: (SortKey::Name, true),
+            sort: Sort { key: SortKey::Name, ascending: true },
             rows: 10,
             per_row: 1,
             binary_ok: None,
@@ -172,7 +178,7 @@ impl Browser {
     }
 
     fn set_sort(&mut self, key: SortKey) {
-        self.sort = if self.sort.0 == key { (key, !self.sort.1) } else { (key, true) };
+        self.sort = Sort { key, ascending: self.sort.key != key || !self.sort.ascending };
         let sel = self.selected().map(|e| e.path.clone());
         sort_entries(&mut self.cur.all, self.sort);
         sort_entries(&mut self.cur.shown, self.sort);

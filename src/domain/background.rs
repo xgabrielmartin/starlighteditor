@@ -102,31 +102,37 @@ pub fn seed_now() -> u64 {
 
 pub struct Backdrop {
     pub kind: Kind,
-    pub levels: [(u8, u8); KINDS_COUNT],
+    pub levels: [Levels; KINDS_COUNT],
     pub transparent: bool,
     pub stamp: u64,
     galaxy: Galaxy,
     size: (usize, usize),
 }
 
-pub const DEFAULT_LEVELS: [(u8, u8); KINDS_COUNT] = {
-    let mut v = [(10u8, 3u8); KINDS_COUNT];
-    v[0] = (4, 5);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Levels {
+    pub(crate) intensity: u8,
+    pub(crate) speed: u8,
+}
+
+pub const DEFAULT_LEVELS: [Levels; KINDS_COUNT] = {
+    let mut v = [Levels { intensity: 10, speed: 3 }; KINDS_COUNT];
+    v[0] = Levels { intensity: 4, speed: 5 };
     v
 };
 
 impl Backdrop {
     pub fn intensity(&self) -> u8 {
-        self.levels[self.kind.index()].0
+        self.levels[self.kind.index()].intensity
     }
     pub fn speed(&self) -> u8 {
-        self.levels[self.kind.index()].1
+        self.levels[self.kind.index()].speed
     }
     pub fn set_intensity(&mut self, v: u8) {
-        self.levels[self.kind.index()].0 = v.clamp(1, LEVELS);
+        self.levels[self.kind.index()].intensity = v.clamp(1, LEVELS);
     }
     pub fn set_speed(&mut self, v: u8) {
-        self.levels[self.kind.index()].1 = v.clamp(1, LEVELS);
+        self.levels[self.kind.index()].speed = v.clamp(1, LEVELS);
     }
 
     pub fn new() -> Backdrop {

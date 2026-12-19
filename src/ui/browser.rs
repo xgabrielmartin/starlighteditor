@@ -217,7 +217,7 @@ fn draw_list(buf: &mut Buffer, app: &mut App, p: &Colors, body: Rect) {
     let sort = b.sort;
     let headers = [(t("Name"), SortKey::Name, body.x, name_w), (t("Size"), SortKey::Size, body.x + name_w + 1, size_w), (t("Modified"), SortKey::Modified, body.x + name_w + size_w + 2, date_w), (t("Kind"), SortKey::Kind, body.x + name_w + size_w + date_w + 3, kind_w)];
     for (label, key, x, cw) in headers {
-        let arrow = if sort.0 == key { if sort.1 { " ▲" } else { " ▼" } } else { "" };
+        let arrow = if sort.key == key { if sort.ascending { " ▲" } else { " ▼" } } else { "" };
         let t = Target::BrowserHeader(key);
         let hot = app.hover == Some(t);
         let (fg, bg) = if hot { (p.accent_fg, p.accent) } else { (p.dim, p.panel) };
