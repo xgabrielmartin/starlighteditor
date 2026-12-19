@@ -439,3 +439,28 @@ mod write_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+mod menu_hint_tests {
+    #[test]
+    fn menu_shortcut_hints_are_unchanged() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("starlighteditor-hints-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        let app = crate::app::App::new(None);
+        let hints: Vec<String> = (0..5)
+            .map(|m| app.menu_items(m).iter().map(|i| i.key.to_string()).filter(|k| !k.is_empty()).collect::<Vec<_>>().join(" "))
+            .collect();
+        assert_eq!(
+            hints,
+            [
+                "Ctrl+Shift+N Ctrl+O Ctrl+S F12 Ctrl+Q",
+                "Ctrl+Z Ctrl+R Ctrl+X Ctrl+C Ctrl+V Ctrl+K Ctrl+U Ctrl+A F4 Tab Shift+Tab Ctrl+F F3 Shift+F3 Ctrl+H Ctrl+G",
+                "F10 F11 F5 F7 F6",
+                "Ctrl+T",
+                "F5 F7 F6 F9 F8",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

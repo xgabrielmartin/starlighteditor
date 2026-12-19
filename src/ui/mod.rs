@@ -1,3 +1,5 @@
+mod browser;
+
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
@@ -186,7 +188,7 @@ fn draw_all(buf: &mut Buffer, app: &mut App, area: Rect) -> Option<(u16, u16)> {
             cursor = None;
         }
         Mode::StatusEdit(_) | Mode::RenameFile => cursor = app.status_caret,
-        Mode::Browser => cursor = crate::app::browser::draw(buf, app, p),
+        Mode::Browser => cursor = browser::draw(buf, app, p),
         Mode::ThemePicker => cursor = Some(draw_picker(buf, app, p)),
         Mode::ThemeEditor => cursor = draw_editor(buf, app, p),
         _ => {}
@@ -470,11 +472,11 @@ fn draw_path(buf: &mut Buffer, app: &App, p: &Palette, y: u16, from: u16, to: u1
     put(buf, x, y, &text, p.fg, p.panel, w);
 }
 
-pub(crate) fn draw_input(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate::app::Input, p: &Palette) -> (u16, u16) {
+pub(crate) fn draw_input(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate::domain::input::Input, p: &Palette) -> (u16, u16) {
     draw_input_at(buf, x, y, w, input, p).0
 }
 
-pub(crate) fn draw_input_at(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate::app::Input, p: &Palette) -> ((u16, u16), usize) {
+pub(crate) fn draw_input_at(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate::domain::input::Input, p: &Palette) -> ((u16, u16), usize) {
     fill(buf, Rect { x, y, width: w, height: 1 }, p.fg, p.raised);
     let room = w.saturating_sub(2) as usize;
     let start = input.cur.saturating_sub(room);

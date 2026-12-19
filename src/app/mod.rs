@@ -1,4 +1,6 @@
 pub(crate) mod browser;
+mod input;
+mod keymap;
 pub(crate) mod theme_ui;
 
 use std::path::{Path, PathBuf};
@@ -9,6 +11,7 @@ use ratatui::layout::Rect;
 
 use crate::domain::background::{self, Backdrop, Kind};
 use crate::domain::buffer::{Doc, Pos};
+use crate::domain::input::Input;
 use crate::domain::text::{self, char_len, col_at_display};
 use crate::app::browser::{Browser, SortKey};
 use crate::domain::syntax::Highlight;
@@ -90,11 +93,11 @@ pub struct MenuItem {
 }
 
 impl MenuItem {
-    fn new(label: impl Into<String>, key: &'static str, action: Action) -> MenuItem {
-        MenuItem { label: t(&label.into()), key, action: Some(action), checked: None, heading: false, meter: None }
+    fn new(label: impl Into<String>, action: Action) -> MenuItem {
+        MenuItem { label: t(&label.into()), key: keymap::hint(&action), action: Some(action), checked: None, heading: false, meter: None }
     }
-    fn check(label: impl Into<String>, key: &'static str, action: Action, on: bool) -> MenuItem {
-        MenuItem { checked: Some(on), ..MenuItem::new(label, key, action) }
+    fn check(label: impl Into<String>, action: Action, on: bool) -> MenuItem {
+        MenuItem { checked: Some(on), ..MenuItem::new(label, action) }
     }
     fn sep() -> MenuItem {
         MenuItem { label: String::new(), key: "", action: None, checked: None, heading: false, meter: None }
@@ -211,150 +214,6 @@ pub enum Mode {
     Browser,
 }
 
-#[derive(Default, Clone)]
-pub struct Input {
-    pub text: String,
-    pub cur: usize,
-    pub anchor: Option<usize>,
-}
-
-impl Input {
-    pub fn set(&mut self, s: &str) {
-        self.text = s.to_string();
-        self.cur = char_len(s);
-        self.anchor = None;
-    }
-
-    pub fn selection(&self) -> Option<(usize, usize)> {
-        let a = self.anchor?;
-        (a != self.cur).then(|| (a.min(self.cur), a.max(self.cur)))
-    }
-
-    fn selected_text(&self) -> Option<String> {
-        self.selection().map(|(a, b)| self.text.chars().skip(a).take(b - a).collect())
-    }
-
-    fn delete_selection(&mut self) -> bool {
-        let Some((a, b)) = self.selection() else {
-            self.anchor = None;
-            return false;
-        };
-        let (ba, bb) = (text::byte_at(&self.text, a), text::byte_at(&self.text, b));
-        self.text.replace_range(ba..bb, "");
-        self.cur = a;
-        self.anchor = None;
-        true
-    }
-
-    pub fn select_all(&mut self) {
-        self.anchor = Some(0);
-        self.cur = char_len(&self.text);
-    }
-
-    pub fn select_word(&mut self, at: usize) {
-        let chars: Vec<char> = self.text.chars().collect();
-        let word = |c: char| c.is_alphanumeric() || c == '_' || c == '-';
-        let at = at.min(chars.len().saturating_sub(1));
-        if chars.is_empty() {
-            return;
-        }
-        let (mut s, mut e) = (at, at);
-        if word(chars[at]) {
-            while s > 0 && word(chars[s - 1]) {
-                s -= 1;
-            }
-            while e < chars.len() && word(chars[e]) {
-                e += 1;
-            }
-        } else {
-            e = at + 1;
-        }
-        self.anchor = Some(s);
-        self.cur = e;
-    }
-
-    pub fn insert(&mut self, s: &str) {
-        self.delete_selection();
-        let s: String = s.chars().filter(|c| !c.is_control()).collect();
-        let b = text::byte_at(&self.text, self.cur);
-        self.text.insert_str(b, &s);
-        self.cur += char_len(&s);
-    }
-
-    pub fn move_to(&mut self, at: usize, extend: bool) {
-        if extend {
-            if self.anchor.is_none() {
-                self.anchor = Some(self.cur);
-            }
-        } else {
-            self.anchor = None;
-        }
-        self.cur = at.min(char_len(&self.text));
-    }
-
-    pub fn key(&mut self, k: &KeyEvent) -> bool {
-        let n = char_len(&self.text);
-        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        let shift = k.modifiers.contains(KeyModifiers::SHIFT);
-        match k.code {
-            KeyCode::Char(c) if ctrl => match c.to_ascii_lowercase() {
-                'a' => self.select_all(),
-                'c' => crate::platform::clipboard::copy(&self.selected_text().unwrap_or_else(|| self.text.clone())),
-                'x' => {
-                    let t = self.selected_text().unwrap_or_else(|| {
-                        self.select_all();
-                        self.text.clone()
-                    });
-                    crate::platform::clipboard::copy(&t);
-                    return self.delete_selection();
-                }
-                'v' => {
-                    if let Some(t) = crate::platform::clipboard::paste() {
-                        self.insert(t.lines().next().unwrap_or(""));
-                        return true;
-                    }
-                }
-                'u' => {
-                    self.set("");
-                    return true;
-                }
-                _ => {}
-            },
-            KeyCode::Char(c) if !k.modifiers.contains(KeyModifiers::ALT) => {
-                self.insert(&c.to_string());
-                return true;
-            }
-            KeyCode::Backspace | KeyCode::Delete if self.selection().is_some() => return self.delete_selection(),
-            KeyCode::Backspace if self.cur > 0 => {
-                self.anchor = None;
-                let from = text::prev_boundary(&self.text, self.cur);
-                let (a, b) = (text::byte_at(&self.text, from), text::byte_at(&self.text, self.cur));
-                self.text.replace_range(a..b, "");
-                self.cur = from;
-                return true;
-            }
-            KeyCode::Delete if self.cur < n => {
-                self.anchor = None;
-                let to = text::next_boundary(&self.text, self.cur);
-                let (a, b) = (text::byte_at(&self.text, self.cur), text::byte_at(&self.text, to));
-                self.text.replace_range(a..b, "");
-                return true;
-            }
-            KeyCode::Left => match self.selection() {
-                Some((a, _)) if !shift => self.move_to(a, false),
-                _ => self.move_to(text::prev_boundary(&self.text, self.cur), shift),
-            },
-            KeyCode::Right => match self.selection() {
-                Some((_, b)) if !shift => self.move_to(b, false),
-                _ => self.move_to(text::next_boundary(&self.text, self.cur), shift),
-            },
-            KeyCode::Home => self.move_to(0, shift),
-            KeyCode::End => self.move_to(n, shift),
-            _ => {}
-        }
-        false
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Drag {
@@ -801,86 +660,86 @@ impl App {
         let b = &self.backdrop;
         match index {
             0 => vec![
-                MenuItem::new("New", "Ctrl+Shift+N", Action::New),
-                MenuItem::new("Open…", "Ctrl+O", Action::Open),
+                MenuItem::new("New", Action::New),
+                MenuItem::new("Open…", Action::Open),
                 MenuItem::sep(),
-                MenuItem::new("Save", "Ctrl+S", Action::Save),
-                MenuItem::new("Save As…", "F12", Action::SaveAs),
+                MenuItem::new("Save", Action::Save),
+                MenuItem::new("Save As…", Action::SaveAs),
                 MenuItem::sep(),
-                MenuItem::new("Quit", "Ctrl+Q", Action::Quit),
+                MenuItem::new("Quit", Action::Quit),
             ],
             1 => vec![
-                MenuItem::new("Undo", "Ctrl+Z", Action::Undo),
-                MenuItem::new("Redo", "Ctrl+R", Action::Redo),
+                MenuItem::new("Undo", Action::Undo),
+                MenuItem::new("Redo", Action::Redo),
                 MenuItem::sep(),
-                MenuItem::new("Cut", "Ctrl+X", Action::Cut),
-                MenuItem::new("Copy", "Ctrl+C", Action::Copy),
-                MenuItem::new("Paste", "Ctrl+V", Action::Paste),
-                MenuItem::new("Cut Line", "Ctrl+K", Action::CutLine),
-                MenuItem::new("Uncut", "Ctrl+U", Action::Uncut),
-                MenuItem::new("Select All", "Ctrl+A", Action::SelectAll),
+                MenuItem::new("Cut", Action::Cut),
+                MenuItem::new("Copy", Action::Copy),
+                MenuItem::new("Paste", Action::Paste),
+                MenuItem::new("Cut Line", Action::CutLine),
+                MenuItem::new("Uncut", Action::Uncut),
+                MenuItem::new("Select All", Action::SelectAll),
                 MenuItem::sep(),
                 MenuItem::heading("[ Navigation ]"),
-                MenuItem::check("WASD", "F4", Action::ToggleNav, self.nav),
+                MenuItem::check("WASD", Action::ToggleNav, self.nav),
                 MenuItem::info(t("Esc to Exit")),
                 MenuItem::sep(),
-                MenuItem::new("Indent", "Tab", Action::Indent),
-                MenuItem::new("Outdent", "Shift+Tab", Action::Outdent),
+                MenuItem::new("Indent", Action::Indent),
+                MenuItem::new("Outdent", Action::Outdent),
                 MenuItem::sep(),
-                MenuItem::new("Find…", "Ctrl+F", Action::Find),
-                MenuItem::new("Find Next", "F3", Action::FindNext),
-                MenuItem::new("Find Previous", "Shift+F3", Action::FindPrev),
-                MenuItem::new("Replace…", "Ctrl+H", Action::Replace),
-                MenuItem::new("Go to Line…", "Ctrl+G", Action::GotoLine),
+                MenuItem::new("Find…", Action::Find),
+                MenuItem::new("Find Next", Action::FindNext),
+                MenuItem::new("Find Previous", Action::FindPrev),
+                MenuItem::new("Replace…", Action::Replace),
+                MenuItem::new("Go to Line…", Action::GotoLine),
             ],
             2 => vec![
-                MenuItem::check("Line Numbers", "", Action::ToggleLineNumbers, self.line_numbers),
-                MenuItem::check("Soft Wrap", "", Action::ToggleWrap, self.soft_wrap),
-                MenuItem::check("Enable Opacity", "", Action::ToggleTransparent, self.transparent),
+                MenuItem::check("Line Numbers", Action::ToggleLineNumbers, self.line_numbers),
+                MenuItem::check("Soft Wrap", Action::ToggleWrap, self.soft_wrap),
+                MenuItem::check("Enable Opacity", Action::ToggleTransparent, self.transparent),
                 MenuItem::sep(),
                 MenuItem::heading("[ Cursor ]"),
-                MenuItem::check("Line", "", Action::SetCaret(CaretShape::Line), self.caret_shape == CaretShape::Line),
-                MenuItem::check("Block", "", Action::SetCaret(CaretShape::Block), self.caret_shape == CaretShape::Block),
-                MenuItem::check("Underscore", "", Action::SetCaret(CaretShape::Underscore), self.caret_shape == CaretShape::Underscore),
+                MenuItem::check("Line", Action::SetCaret(CaretShape::Line), self.caret_shape == CaretShape::Line),
+                MenuItem::check("Block", Action::SetCaret(CaretShape::Block), self.caret_shape == CaretShape::Block),
+                MenuItem::check("Underscore", Action::SetCaret(CaretShape::Underscore), self.caret_shape == CaretShape::Underscore),
                 MenuItem::meter("Speed", Meter::Blink),
-                MenuItem::new("Slower", "F10", Action::BlinkSlower),
-                MenuItem::new("Faster", "F11", Action::BlinkFaster),
+                MenuItem::new("Slower", Action::BlinkSlower),
+                MenuItem::new("Faster", Action::BlinkFaster),
                 MenuItem::sep(),
                 MenuItem::heading("[ File View ]"),
-                MenuItem::check("Icon View", "", Action::SetFileView(FileView::Icon), self.file_view == FileView::Icon),
-                MenuItem::check("List View", "", Action::SetFileView(FileView::List), self.file_view == FileView::List),
-                MenuItem::check("Column View", "", Action::SetFileView(FileView::Column), self.file_view == FileView::Column),
+                MenuItem::check("Icon View", Action::SetFileView(FileView::Icon), self.file_view == FileView::Icon),
+                MenuItem::check("List View", Action::SetFileView(FileView::List), self.file_view == FileView::List),
+                MenuItem::check("Column View", Action::SetFileView(FileView::Column), self.file_view == FileView::Column),
                 MenuItem::sep(),
-                MenuItem::new("Next Background", "F5", Action::CycleBackground),
-                MenuItem::new("Brighter Background", "F7", Action::Brighter),
-                MenuItem::new("Fainter Background", "F6", Action::Fainter),
+                MenuItem::new("Next Background", Action::CycleBackground),
+                MenuItem::new("Brighter Background", Action::Brighter),
+                MenuItem::new("Fainter Background", Action::Fainter),
             ],
             4 => [
-                MenuItem::check("Off", "", Action::Background(Kind::Off), b.kind == Kind::Off),
+                MenuItem::check("Off", Action::Background(Kind::Off), b.kind == Kind::Off),
             ]
             .into_iter()
             .chain(background::SKY_LABELS.iter().enumerate().map(|(i, label)| {
                 let k = Kind::Galaxy(i as u8);
-                MenuItem::check(*label, "", Action::Background(k), b.kind == k)
+                MenuItem::check(*label, Action::Background(k), b.kind == k)
             }))
             .chain([
-                MenuItem::new("Next Background", "F5", Action::CycleBackground),
+                MenuItem::new("Next Background", Action::CycleBackground),
                 MenuItem::sep(),
                 MenuItem::meter("Intensity", Meter::Intensity),
-                MenuItem::new("Brighter", "F7", Action::Brighter),
-                MenuItem::new("Fainter", "F6", Action::Fainter),
+                MenuItem::new("Brighter", Action::Brighter),
+                MenuItem::new("Fainter", Action::Fainter),
                 MenuItem::sep(),
                 MenuItem::meter("Speed", Meter::Speed),
-                MenuItem::new("Faster", "F9", Action::Faster),
-                MenuItem::new("Slower", "F8", Action::Slower),
+                MenuItem::new("Faster", Action::Faster),
+                MenuItem::new("Slower", Action::Slower),
             ])
             .collect(),
             3 => {
                 let custom = self.theme.custom;
-                let maybe = |label: &str, a: Action| MenuItem { action: custom.then_some(a), ..MenuItem::new(label, "", Action::ChooseTheme) };
+                let maybe = |label: &str, a: Action| MenuItem { action: custom.then_some(a), key: "", ..MenuItem::new(label, Action::ChooseTheme) };
                 vec![
-                    MenuItem::new("Choose Theme…", "Ctrl+T", Action::ChooseTheme),
-                    MenuItem::new("Edit Theme Colors…", "", Action::EditTheme),
+                    MenuItem::new("Choose Theme…", Action::ChooseTheme),
+                    MenuItem::new("Edit Theme Colors…", Action::EditTheme),
                     MenuItem::sep(),
                     maybe("Rename Theme…", Action::RenameTheme),
                     maybe("Delete Theme…", Action::DeleteTheme),
@@ -1533,7 +1392,7 @@ impl App {
             _ => {}
         }
 
-        if let Some(a) = shortcut(&k).filter(|a| !(self.mode == Mode::Find && *a == Action::Uncut)) {
+        if let Some(a) = keymap::shortcut(&k).filter(|a| !(self.mode == Mode::Find && *a == Action::Uncut)) {
             self.run(a);
             return;
         }
@@ -1684,7 +1543,7 @@ impl App {
                 }
             }
             _ => {
-                if let Some(a) = shortcut(&k) {
+                if let Some(a) = keymap::shortcut(&k) {
                     if a.keeps_menu() {
                         self.run(a);
                         self.refresh_menu();
@@ -2326,52 +2185,3 @@ fn meter(v: u8) -> String {
     format!("{}{} {v:>2}", "▮".repeat(v), "▯".repeat(background::LEVELS as usize - v))
 }
 
-fn shortcut(k: &KeyEvent) -> Option<Action> {
-    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-    let shift = k.modifiers.contains(KeyModifiers::SHIFT);
-    if ctrl {
-        let c = match k.code {
-            KeyCode::Char(c) => c.to_ascii_lowercase(),
-            _ => return None,
-        };
-        return Some(match c {
-            'n' if shift => Action::New,
-            'n' => Action::PageDown,
-            'b' => Action::PageUp,
-            'r' | 'y' => Action::Redo,
-            'k' => Action::CutLine,
-            'u' => Action::Uncut,
-            'o' => Action::Open,
-            's' if shift => Action::SaveAs,
-            's' => Action::Save,
-            'q' => Action::Quit,
-            'z' if shift => Action::Redo,
-            'z' => Action::Undo,
-            'x' => Action::Cut,
-            'c' => Action::Copy,
-            'v' => Action::Paste,
-            'a' => Action::SelectAll,
-            'f' => Action::Find,
-            'g' => Action::GotoLine,
-            'h' => Action::Replace,
-            't' => Action::ChooseTheme,
-            'l' => Action::Repaint,
-            _ => return None,
-        });
-    }
-    Some(match k.code {
-        KeyCode::F(1) => Action::Help,
-        KeyCode::F(3) if shift => Action::FindPrev,
-        KeyCode::F(3) => Action::FindNext,
-        KeyCode::F(4) => Action::ToggleNav,
-        KeyCode::F(5) => Action::CycleBackground,
-        KeyCode::F(6) => Action::Fainter,
-        KeyCode::F(7) => Action::Brighter,
-        KeyCode::F(8) => Action::Slower,
-        KeyCode::F(9) => Action::Faster,
-        KeyCode::F(10) => Action::BlinkSlower,
-        KeyCode::F(11) => Action::BlinkFaster,
-        KeyCode::F(12) => Action::SaveAs,
-        _ => return None,
-    })
-}

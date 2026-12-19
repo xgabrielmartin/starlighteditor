@@ -1,6 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use crate::app::{App, Input, Mode, Target};
+use crate::app::{App, Mode, Target};
+use crate::domain::input::Input;
 use crate::store::themes;
 use crate::i18n::t;
 use crate::domain::theme::{self, parse_hex, Theme, CATEGORIES};
