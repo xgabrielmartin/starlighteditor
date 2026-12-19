@@ -74,7 +74,7 @@ hash01(seed, a, b) = mix(mix(mix(seed) + a) + b * 977 + 1) / P
 
 ## 3. Starlight
 
-Ported from Starlight Editor's `bg.rs` (itself from Urchin's galaxy). A
+Ported from Starlight Editor's `src/domain/background.rs` (itself from Urchin's galaxy). A
 *sky* is a 168 x 112 RGB photo (`shared/skies/starlightN.bin`, 56448
 bytes, row by row). The photo decides the nebula colours and where stars
 gather. The nebula never moves; stars twinkle, each on its own rate and
