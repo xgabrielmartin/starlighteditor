@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::bg::mix;
+use crate::domain::background::mix;
 
 pub const TERMINAL_BG: u32 = 0x0100_0000;
 
@@ -262,7 +262,7 @@ pub fn parse_hex(s: &str) -> Option<u32> {
 }
 
 pub fn themes_dir() -> Option<PathBuf> {
-    crate::settings::config_dir().map(|d| d.join("themes"))
+    crate::store::settings_file::config_dir().map(|d| d.join("themes"))
 }
 
 fn file_name(name: &str) -> String {

@@ -10,13 +10,13 @@ pub enum Kind {
 }
 
 pub const SKIES: [&[u8]; 7] = [
-    include_bytes!("galaxy_bg.bin"),
-    include_bytes!("skies/starlight2.bin"),
-    include_bytes!("skies/starlight3.bin"),
-    include_bytes!("skies/starlight4.bin"),
-    include_bytes!("skies/starlight5.bin"),
-    include_bytes!("skies/starlight6.bin"),
-    include_bytes!("skies/starlight7.bin"),
+    include_bytes!("../galaxy_bg.bin"),
+    include_bytes!("../skies/starlight2.bin"),
+    include_bytes!("../skies/starlight3.bin"),
+    include_bytes!("../skies/starlight4.bin"),
+    include_bytes!("../skies/starlight5.bin"),
+    include_bytes!("../skies/starlight6.bin"),
+    include_bytes!("../skies/starlight7.bin"),
 ];
 const GREEN_ONLY: [bool; 7] = [false, false, false, false, false, true, false];
 const STARS_ONLY: [bool; 7] = [false, false, true, false, false, false, false];

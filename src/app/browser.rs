@@ -8,7 +8,7 @@ use ratatui::layout::Rect;
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, Input, Mode, Target};
-use crate::theme::Colors;
+use crate::domain::theme::Colors;
 use crate::i18n::t;
 use crate::ui::{button, centered, draw_input, fill, frame_box, put, put_right, set};
 
@@ -495,12 +495,12 @@ impl App {
             Some(Target::BrowserView(v)) => {
                 b.set_view(v);
                 self.file_view = v;
-                crate::settings::save(self);
+                crate::store::settings_file::save(self);
             }
             Some(Target::BrowserHidden) => {
                 b.toggle_hidden();
                 self.show_hidden = b.hidden;
-                crate::settings::save(self);
+                crate::store::settings_file::save(self);
             }
             Some(Target::BrowserOpen) => self.browser_activate(),
             Some(Target::Dialog | Target::BrowserBody | Target::BrowserFilter) => {}

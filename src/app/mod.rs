@@ -1,16 +1,20 @@
+pub(crate) mod browser;
+pub(crate) mod theme_ui;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 
-use crate::bg::{self, Backdrop, Kind};
-use crate::doc::{self, char_len, col_at_display, Doc, Pos};
-use crate::browser::{Browser, FileView, SortKey};
-use crate::syntax::Highlight;
-use crate::theme::{self, Colors, Theme};
-pub use crate::theme_ui::{Picker, ThemeEditor};
-use crate::{clip, settings};
+use crate::domain::background::{self, Backdrop, Kind};
+use crate::domain::buffer::{self, char_len, col_at_display, Doc, Pos};
+use crate::app::browser::{Browser, FileView, SortKey};
+use crate::domain::syntax::Highlight;
+use crate::domain::theme::{self, Colors, Theme};
+pub use crate::app::theme_ui::{Picker, ThemeEditor};
+use crate::platform::clipboard;
+use crate::store::settings_file;
 use crate::i18n::t;
 
 pub const MENUS: &[&str] = &["File", "Edit", "View", "Theme", "Background", "About"];
@@ -252,7 +256,7 @@ impl Input {
             self.anchor = None;
             return false;
         };
-        let (ba, bb) = (doc::byte_at(&self.text, a), doc::byte_at(&self.text, b));
+        let (ba, bb) = (buffer::byte_at(&self.text, a), buffer::byte_at(&self.text, b));
         self.text.replace_range(ba..bb, "");
         self.cur = a;
         self.anchor = None;
@@ -289,7 +293,7 @@ impl Input {
     pub fn insert(&mut self, s: &str) {
         self.delete_selection();
         let s: String = s.chars().filter(|c| !c.is_control()).collect();
-        let b = doc::byte_at(&self.text, self.cur);
+        let b = buffer::byte_at(&self.text, self.cur);
         self.text.insert_str(b, &s);
         self.cur += char_len(&s);
     }
@@ -312,17 +316,17 @@ impl Input {
         match k.code {
             KeyCode::Char(c) if ctrl => match c.to_ascii_lowercase() {
                 'a' => self.select_all(),
-                'c' => crate::clip::copy(&self.selected_text().unwrap_or_else(|| self.text.clone())),
+                'c' => crate::platform::clipboard::copy(&self.selected_text().unwrap_or_else(|| self.text.clone())),
                 'x' => {
                     let t = self.selected_text().unwrap_or_else(|| {
                         self.select_all();
                         self.text.clone()
                     });
-                    crate::clip::copy(&t);
+                    crate::platform::clipboard::copy(&t);
                     return self.delete_selection();
                 }
                 'v' => {
-                    if let Some(t) = crate::clip::paste() {
+                    if let Some(t) = crate::platform::clipboard::paste() {
                         self.insert(t.lines().next().unwrap_or(""));
                         return true;
                     }
@@ -340,26 +344,26 @@ impl Input {
             KeyCode::Backspace | KeyCode::Delete if self.selection().is_some() => return self.delete_selection(),
             KeyCode::Backspace if self.cur > 0 => {
                 self.anchor = None;
-                let from = doc::prev_boundary(&self.text, self.cur);
-                let (a, b) = (doc::byte_at(&self.text, from), doc::byte_at(&self.text, self.cur));
+                let from = buffer::prev_boundary(&self.text, self.cur);
+                let (a, b) = (buffer::byte_at(&self.text, from), buffer::byte_at(&self.text, self.cur));
                 self.text.replace_range(a..b, "");
                 self.cur = from;
                 return true;
             }
             KeyCode::Delete if self.cur < n => {
                 self.anchor = None;
-                let to = doc::next_boundary(&self.text, self.cur);
-                let (a, b) = (doc::byte_at(&self.text, self.cur), doc::byte_at(&self.text, to));
+                let to = buffer::next_boundary(&self.text, self.cur);
+                let (a, b) = (buffer::byte_at(&self.text, self.cur), buffer::byte_at(&self.text, to));
                 self.text.replace_range(a..b, "");
                 return true;
             }
             KeyCode::Left => match self.selection() {
                 Some((a, _)) if !shift => self.move_to(a, false),
-                _ => self.move_to(doc::prev_boundary(&self.text, self.cur), shift),
+                _ => self.move_to(buffer::prev_boundary(&self.text, self.cur), shift),
             },
             KeyCode::Right => match self.selection() {
                 Some((_, b)) if !shift => self.move_to(b, false),
-                _ => self.move_to(doc::next_boundary(&self.text, self.cur), shift),
+                _ => self.move_to(buffer::next_boundary(&self.text, self.cur), shift),
             },
             KeyCode::Home => self.move_to(0, shift),
             KeyCode::End => self.move_to(n, shift),
@@ -414,7 +418,7 @@ pub struct App {
     pub name_box: Option<(u16, usize)>,
     name_drag: bool,
     pub backdrop: Backdrop,
-    pub layer: Vec<bg::Cell>,
+    pub layer: Vec<background::Cell>,
     pub layer_key: Option<(u64, Kind, u8, u32, bool)>,
     pub transparent: bool,
     pub line_numbers: bool,
@@ -527,7 +531,7 @@ impl App {
             dialog_focus: 0,
             language: "auto".to_string(),
         };
-        settings::load(&mut app);
+        settings_file::load(&mut app);
         if let Some(dir) = theme::themes_dir() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -581,7 +585,7 @@ impl App {
             return Duration::from_millis(1);
         }
         if self.animating() {
-            wait = wait.min(bg::FRAME.saturating_sub(self.last_frame.elapsed()));
+            wait = wait.min(background::FRAME.saturating_sub(self.last_frame.elapsed()));
         }
         if let Some(t) = self.last_typed.filter(|_| self.pause_typing && self.backdrop.animating()) {
             let left = TYPING_QUIET.saturating_sub(t.elapsed());
@@ -618,7 +622,7 @@ impl App {
             redraw = true;
         }
         let dt = now.duration_since(self.last_frame);
-        if dt >= bg::FRAME {
+        if dt >= background::FRAME {
             if self.animating() {
                 redraw |= self.backdrop.advance(dt.as_secs_f32());
             }
@@ -648,7 +652,7 @@ impl App {
 
     fn remember_place(&self) {
         if let Some(p) = self.doc.path.as_deref().filter(|p| p.is_file()) {
-            settings::remember(p, self.doc.cursor);
+            settings_file::remember(p, self.doc.cursor);
         }
     }
 
@@ -658,7 +662,7 @@ impl App {
                 self.remember_place();
                 self.doc = doc;
                 self.after_doc_change();
-                if let Some(at) = settings::recall(path) {
+                if let Some(at) = settings_file::recall(path) {
                     self.doc.cursor = self.doc.clamp(at);
                     self.center = true;
                 }
@@ -836,7 +840,7 @@ impl App {
                 MenuItem::check("Off", "", Action::Background(Kind::Off), b.kind == Kind::Off),
             ]
             .into_iter()
-            .chain(bg::SKY_LABELS.iter().enumerate().map(|(i, label)| {
+            .chain(background::SKY_LABELS.iter().enumerate().map(|(i, label)| {
                 let k = Kind::Galaxy(i as u8);
                 MenuItem::check(*label, "", Action::Background(k), b.kind == k)
             }))
@@ -911,7 +915,7 @@ impl App {
     }
 
     fn set_level(&mut self, m: Meter, v: u8) -> u8 {
-        let v = v.clamp(1, bg::LEVELS);
+        let v = v.clamp(1, background::LEVELS);
         if self.level(m) != v {
             match m {
                 Meter::Intensity => self.backdrop.set_intensity(v),
@@ -926,7 +930,7 @@ impl App {
     fn step_level(&mut self, m: Meter, up: bool) -> u8 {
         let v = self.level(m);
         let v = self.set_level(m, if up { v + 1 } else { v.saturating_sub(1) });
-        settings::save(self);
+        settings_file::save(self);
         v
     }
 
@@ -981,7 +985,7 @@ impl App {
                 self.say(t(if self.doc.selection().is_some() { "copied" } else { "copied the line" }));
             }
             Action::Paste => {
-                let text = clip::paste().unwrap_or_else(|| self.clipboard.clone());
+                let text = clipboard::paste().unwrap_or_else(|| self.clipboard.clone());
                 if !text.is_empty() {
                     self.paste_text(&text);
                 }
@@ -1002,7 +1006,7 @@ impl App {
             Action::GotoLine => self.start_prompt(PromptKind::Goto),
             Action::ToggleLineNumbers => {
                 self.line_numbers = !self.line_numbers;
-                settings::save(self);
+                settings_file::save(self);
             }
             Action::ToggleWrap => {
                 self.soft_wrap = !self.soft_wrap;
@@ -1010,24 +1014,24 @@ impl App {
                 self.scroll_sub = 0;
                 self.doc.want_col = None;
                 self.follow = true;
-                settings::save(self);
+                settings_file::save(self);
             }
             Action::ToggleTransparent => {
                 self.transparent = !self.transparent;
                 self.refresh_colors();
-                settings::save(self);
+                settings_file::save(self);
             }
             Action::SetFileView(v) => {
                 self.file_view = v;
                 if let Some(b) = self.browser.as_mut() {
                     b.set_view(v);
                 }
-                settings::save(self);
+                settings_file::save(self);
             }
             Action::SetCaret(c) => {
                 self.caret_shape = c;
                 self.caret_shape_dirty = true;
-                settings::save(self);
+                settings_file::save(self);
             }
             Action::BlinkFaster | Action::BlinkSlower => {
                 self.step_level(Meter::Blink, a == Action::BlinkFaster);
@@ -1035,7 +1039,7 @@ impl App {
             Action::Background(k) => {
                 self.backdrop.kind = k;
                 self.say(tf!("background: {name}", name = t(k.name())));
-                settings::save(self);
+                settings_file::save(self);
             }
             Action::CycleBackground => {
                 let k = self.backdrop.kind.next();
@@ -1221,7 +1225,7 @@ impl App {
 
     fn copy_out(&mut self, t: &str) {
         self.clipboard = t.to_string();
-        clip::copy(t);
+        clipboard::copy(t);
     }
 
     pub fn paste_text(&mut self, text: &str) {
@@ -1296,9 +1300,9 @@ impl App {
             let mut out = String::with_capacity(line.len());
             let mut last = 0;
             for (s, e) in found {
-                out.push_str(&line[last..doc::byte_at(line, s)]);
+                out.push_str(&line[last..buffer::byte_at(line, s)]);
                 out.push_str(with);
-                last = doc::byte_at(line, e);
+                last = buffer::byte_at(line, e);
             }
             out.push_str(&line[last..]);
             changed.push((i, out));
@@ -1620,8 +1624,8 @@ impl App {
                 if d.selection().is_some_and(|(a, b)| a.line != b.line) {
                     d.indent_lines(false);
                 } else {
-                    let col = doc::display_col(&d.lines[d.cursor.line], d.cursor.col);
-                    d.insert(&" ".repeat(doc::TAB - col % doc::TAB));
+                    let col = buffer::display_col(&d.lines[d.cursor.line], d.cursor.col);
+                    d.insert(&" ".repeat(buffer::TAB - col % buffer::TAB));
                 }
                 self.typed();
             }
@@ -1687,8 +1691,8 @@ impl App {
         }
         let mut w = 0;
         for l in &self.doc.lines {
-            if l.len() * doc::TAB > w {
-                w = w.max(doc::display_col(l, char_len(l)));
+            if l.len() * buffer::TAB > w {
+                w = w.max(buffer::display_col(l, char_len(l)));
             }
         }
         self.widest = Some(w);
@@ -1705,7 +1709,7 @@ impl App {
         if !self.soft_wrap {
             return vec![(0, 0, 0)];
         }
-        doc::wrap_rows(&self.doc.lines[line], (self.layout.text.width as usize).saturating_sub(1))
+        buffer::wrap_rows(&self.doc.lines[line], (self.layout.text.width as usize).saturating_sub(1))
     }
 
     fn scroll_by(&mut self, d: isize) {
@@ -1750,8 +1754,8 @@ impl App {
         let c = self.doc.cursor;
         let (n, mut line) = (self.doc.lines.len(), c.line);
         let mut rows = self.rows(line);
-        let mut row = doc::row_of(&rows, c.col);
-        let want = self.doc.want_col.unwrap_or_else(|| doc::display_col(&self.doc.lines[line], c.col) - rows[row].1);
+        let mut row = buffer::row_of(&rows, c.col);
+        let want = self.doc.want_col.unwrap_or_else(|| buffer::display_col(&self.doc.lines[line], c.col) - rows[row].1);
         let mut end = None;
         for _ in 0..delta.unsigned_abs() {
             if delta < 0 && row > 0 {
@@ -1789,7 +1793,7 @@ impl App {
         let h = self.layout.text.height as usize;
         if self.soft_wrap {
             let c = self.doc.cursor;
-            let row = doc::row_of(&self.rows(c.line), c.col);
+            let row = buffer::row_of(&self.rows(c.line), c.col);
             self.top_above(c.line, row, h / 2);
         } else {
             self.scroll_y = self.doc.cursor.line.saturating_sub(h / 2).min(self.max_scroll());
@@ -1806,7 +1810,7 @@ impl App {
         let c = self.doc.cursor;
         if self.soft_wrap {
             self.scroll_x = 0;
-            let row = doc::row_of(&self.rows(c.line), c.col);
+            let row = buffer::row_of(&self.rows(c.line), c.col);
             if (c.line, row) < (self.scroll_y, self.scroll_sub) {
                 (self.scroll_y, self.scroll_sub) = (c.line, row);
                 return;
@@ -1829,7 +1833,7 @@ impl App {
         } else if c.line >= self.scroll_y + h {
             self.scroll_y = c.line + 1 - h;
         }
-        let x = doc::display_col(&self.doc.lines[c.line], c.col);
+        let x = buffer::display_col(&self.doc.lines[c.line], c.col);
         let margin = (w / 6).min(8);
         if x < self.scroll_x {
             self.scroll_x = x.saturating_sub(margin);
@@ -1927,7 +1931,7 @@ impl App {
                     return true;
                 }
                 if let Some((meter, x0)) = self.meter_drag {
-                    let v = (i32::from(m.column) - i32::from(x0) + 1).clamp(1, i32::from(bg::LEVELS)) as u8;
+                    let v = (i32::from(m.column) - i32::from(x0) + 1).clamp(1, i32::from(background::LEVELS)) as u8;
                     self.set_level(meter, v);
                     return true;
                 }
@@ -1943,7 +1947,7 @@ impl App {
             }
             MouseEventKind::Up(MouseButton::Left) => {
                 if self.meter_drag.take().is_some() {
-                    settings::save(self);
+                    settings_file::save(self);
                 }
                 self.name_drag = false;
                 if let Some(menu) = &self.menu {
@@ -2205,7 +2209,7 @@ impl App {
         let mut at = start;
         let mut cx = x0;
         for ch in self.input.text.chars().skip(start) {
-            let w = doc::char_width(ch) as u16;
+            let w = buffer::char_width(ch) as u16;
             if x < cx + w.div_ceil(2).max(1) && x < cx + w {
                 break;
             }
@@ -2299,8 +2303,8 @@ impl App {
 }
 
 fn meter(v: u8) -> String {
-    let v = v.clamp(1, bg::LEVELS) as usize;
-    format!("{}{} {v:>2}", "▮".repeat(v), "▯".repeat(bg::LEVELS as usize - v))
+    let v = v.clamp(1, background::LEVELS) as usize;
+    format!("{}{} {v:>2}", "▮".repeat(v), "▯".repeat(background::LEVELS as usize - v))
 }
 
 fn shortcut(k: &KeyEvent) -> Option<Action> {

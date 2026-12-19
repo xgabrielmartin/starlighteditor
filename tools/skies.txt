@@ -3,8 +3,8 @@
 # The others:
 # sky file     image (in images/)                              extra steps after sky_convert + sky_normalize
 starlight2   photo-1517411032315-54ef2cb783bb.avif           sky_reflect.py starlight2.bin 86 0.75; sky_smooth.py starlight2.bin 2 0.5
-starlight3   photo-1519681393784-d120267933ba.avif           (drawn stars-only: STARS_ONLY in src/bg.rs)
+starlight3   photo-1519681393784-d120267933ba.avif           (drawn stars-only: STARS_ONLY in src/domain/background.rs)
 starlight4   photo-1538370965046-79c0d6907d47.avif           sky_fill.py starlight4.bin 8 0.9; sky_smooth.py starlight4.bin 2 0.6
 starlight5   gold.avif                                       sky_glow.py starlight5.bin
-starlight6   (no photo) made from starlight4: sky_recolor.py src/skies/starlight4.bin src/skies/starlight6.bin --mirror; greens-only stars (GREEN_ONLY in src/bg.rs)
+starlight6   (no photo) made from starlight4: sky_recolor.py src/skies/starlight4.bin src/skies/starlight6.bin --mirror; greens-only stars (GREEN_ONLY in src/domain/background.rs)
 starlight7   premium_photo-1720600336435-a0d783ecdab7.avif   sky_smooth.py starlight7.bin 4 0.85

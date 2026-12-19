@@ -5,15 +5,15 @@ use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, Layout, Meter, Mode, PromptKind, Target, MENUS, METER_LABEL};
-use crate::bg::LEVELS;
-use crate::doc::{cluster_width, clusters, display_col};
+use crate::domain::background::LEVELS;
+use crate::domain::buffer::{cluster_width, clusters, display_col};
 use crate::i18n::t;
-use crate::theme::Colors;
+use crate::domain::theme::Colors;
 
 type Palette = Colors;
 
 fn rgb(c: u32) -> Color {
-    if c == crate::theme::TERMINAL_BG {
+    if c == crate::domain::theme::TERMINAL_BG {
         return Color::Reset;
     }
     Color::Rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
@@ -186,7 +186,7 @@ fn draw_all(buf: &mut Buffer, app: &mut App, area: Rect) -> Option<(u16, u16)> {
             cursor = None;
         }
         Mode::StatusEdit(_) | Mode::RenameFile => cursor = app.status_caret,
-        Mode::Browser => cursor = crate::browser::draw(buf, app, p),
+        Mode::Browser => cursor = crate::app::browser::draw(buf, app, p),
         Mode::ThemePicker => cursor = Some(draw_picker(buf, app, p)),
         Mode::ThemeEditor => cursor = draw_editor(buf, app, p),
         _ => {}
@@ -194,13 +194,13 @@ fn draw_all(buf: &mut Buffer, app: &mut App, area: Rect) -> Option<(u16, u16)> {
     cursor
 }
 
-fn draw_text(buf: &mut Buffer, app: &mut App, p: &Palette, layer: &[crate::bg::Cell], layer_w: u16) -> Option<(u16, u16)> {
+fn draw_text(buf: &mut Buffer, app: &mut App, p: &Palette, layer: &[crate::domain::background::Cell], layer_w: u16) -> Option<(u16, u16)> {
     let Layout { edit, text, gutter, .. } = app.layout;
     app.hits.push((Rect { x: 0, y: edit.y, width: gutter, height: edit.height }, Target::Gutter));
     app.hits.push((text, Target::Text));
     let theme_bg = app.theme.bg;
     let sel = app.doc.selection();
-    let bg_on = app.backdrop.kind != crate::bg::Kind::Off;
+    let bg_on = app.backdrop.kind != crate::domain::background::Kind::Off;
     let finding = app.mode == Mode::Find && !app.find.text.is_empty();
     let cur = app.doc.cursor;
     let mut cursor = None;
@@ -747,7 +747,7 @@ fn draw_help(buf: &mut Buffer, app: &mut App, p: &Palette) {
 
 fn draw_about(buf: &mut Buffer, app: &mut App, p: &Palette) {
     let version = tf!("version {v}", v = env!("CARGO_PKG_VERSION"));
-    let settings_dir = crate::settings::config_dir().map_or_else(String::new, |d| crate::app::contract(&d.to_string_lossy()));
+    let settings_dir = crate::store::settings_file::config_dir().map_or_else(String::new, |d| crate::app::contract(&d.to_string_lossy()));
     let lines = ["Starlight Editor se, sedit", version.as_str(), settings_dir.as_str()];
     let w = lines.iter().map(|l| l.width()).max().unwrap_or(10) as u16 + 8;
     let r = centered(app.layout.area, w, lines.len() as u16 + 4);
@@ -855,7 +855,7 @@ const SAMPLES: [&str; 11] = ["plain text", "fn if return", "print()", "String u3
 
 fn draw_editor(buf: &mut Buffer, app: &mut App, p: &Palette) -> Option<(u16, u16)> {
     let area = app.layout.area;
-    let rows = crate::theme_ui::editor_rows();
+    let rows = crate::app::theme_ui::editor_rows();
     let r = centered(area, 70, rows.len() as u16 + 10);
     frame_box(buf, r, p);
     app.hits.push((r, Target::Dialog));
@@ -877,7 +877,7 @@ fn draw_editor(buf: &mut Buffer, app: &mut App, p: &Palette) -> Option<(u16, u16
         fill(buf, row, fg, bg);
         put(buf, ix + 1, y, &t(label), fg, bg, 12);
         app.hits.push((row, Target::EditorRow(i)));
-        let c = crate::theme_ui::row_color(&app.theme, i);
+        let c = crate::app::theme_ui::row_color(&app.theme, i);
         set(buf, ix + 13, y, '█', c, bg);
         set(buf, ix + 14, y, '█', c, bg);
         let hx = ix + 16;

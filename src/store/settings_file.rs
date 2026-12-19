@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::app::App;
-use crate::bg::{Kind, LEVELS};
-use crate::doc::Pos;
+use crate::domain::background::{Kind, LEVELS};
+use crate::domain::buffer::Pos;
 
 fn config_base() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| {
@@ -70,13 +70,13 @@ pub fn load(app: &mut App) {
             "transparent" => app.transparent = v != "false",
             "cursor" => app.caret_shape = crate::app::CaretShape::parse(v).unwrap_or(app.caret_shape),
             "cursor_blink" => app.blink_speed = level().unwrap_or(app.blink_speed),
-            "file_view" => app.file_view = crate::browser::FileView::parse(v).unwrap_or(app.file_view),
+            "file_view" => app.file_view = crate::app::browser::FileView::parse(v).unwrap_or(app.file_view),
             "show_hidden_files" => app.show_hidden = v == "true",
             "language" => app.language = v.to_string(),
             _ => {
                 for kind in Kind::all().skip(1) {
                     let old = match kind {
-                        Kind::Galaxy(n) => crate::bg::OLD_SKY_NAMES[n as usize],
+                        Kind::Galaxy(n) => crate::domain::background::OLD_SKY_NAMES[n as usize],
                         Kind::Off => kind.key(),
                     };
                     let slot = &mut app.backdrop.levels[kind.index()];
@@ -189,7 +189,7 @@ mod tests {
         std::fs::write(dir.join("edit/settings"), "background=matrix\nmatrix_intensity=6\nmatrix_speed=2\nstarlight1_speed=7\n").unwrap();
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let app = crate::app::App::new(None);
-        assert_eq!(app.backdrop.kind, crate::bg::Kind::Galaxy(0));
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Galaxy(0));
         assert_eq!(app.backdrop.speed(), 7, "settings from the old folder were carried over");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -205,11 +205,11 @@ mod rename_tests {
         std::fs::write(dir.join("sedit/settings"), "background=galaxy8\ngalaxy8_intensity=6\ngalaxy8_speed=2\ngalaxy_speed=9\n").unwrap();
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let mut app = crate::app::App::new(None);
-        assert_eq!(app.backdrop.kind, crate::bg::Kind::Galaxy(4));
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Galaxy(4));
         assert_eq!(app.backdrop.kind.name(), "Starlight 5");
         assert_eq!((app.backdrop.intensity(), app.backdrop.speed()), (6, 2));
-        assert_eq!(app.backdrop.levels[crate::bg::Kind::Galaxy(0).index()].1, 9, "Galaxy's speed is now Starlight 1's");
-        crate::settings::save(&mut app);
+        assert_eq!(app.backdrop.levels[crate::domain::background::Kind::Galaxy(0).index()].1, 9, "Galaxy's speed is now Starlight 1's");
+        crate::store::settings_file::save(&mut app);
         let saved = std::fs::read_to_string(dir.join("starlighteditor/settings")).unwrap();
         assert!(saved.contains("background=starlight5") && saved.contains("starlight5_speed=2") && !saved.contains("galaxy"), "{saved}");
         let _ = std::fs::remove_dir_all(&dir);
@@ -226,13 +226,13 @@ mod write_tests {
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let file = dir.join("starlighteditor/settings");
         let mut app = crate::app::App::new(None);
-        crate::settings::save(&mut app);
+        crate::store::settings_file::save(&mut app);
         assert!(file.is_file(), "the first save writes the file");
         std::fs::remove_file(&file).unwrap();
-        crate::settings::save(&mut app);
+        crate::store::settings_file::save(&mut app);
         assert!(!file.exists(), "nothing changed, so nothing is written");
         app.line_numbers = !app.line_numbers;
-        crate::settings::save(&mut app);
+        crate::store::settings_file::save(&mut app);
         assert!(file.is_file(), "a change is written");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -240,7 +240,7 @@ mod write_tests {
 
 #[cfg(test)]
 mod place_tests {
-    use crate::doc::Pos;
+    use crate::domain::buffer::Pos;
 
     #[test]
     fn cursor_places_are_remembered_and_only_written_on_change() {

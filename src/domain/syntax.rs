@@ -127,7 +127,7 @@ fn line_spans(set: &SyntaxSet, hl: &Highlighter, line: &str, ps: &mut ParseState
 fn category_theme() -> Theme {
     let mut t = Theme::default();
     t.settings.foreground = Some(Color { r: 0, g: 0, b: 0, a: 255 });
-    for (cat, sel) in crate::theme::SCOPES.iter().enumerate().skip(1) {
+    for (cat, sel) in crate::domain::theme::SCOPES.iter().enumerate().skip(1) {
         if let Ok(scope) = ScopeSelectors::from_str(sel) {
             t.scopes.push(ThemeItem { scope, style: StyleModifier { foreground: Some(Color { r: cat as u8, g: 0, b: 0, a: 255 }), background: None, font_style: None } });
         }

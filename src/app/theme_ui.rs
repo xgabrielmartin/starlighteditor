@@ -1,9 +1,9 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Input, Mode, Target};
-use crate::settings;
+use crate::store::settings_file;
 use crate::i18n::t;
-use crate::theme::{self, parse_hex, Theme, CATEGORIES};
+use crate::domain::theme::{self, parse_hex, Theme, CATEGORIES};
 
 #[derive(Default)]
 pub struct Picker {
@@ -118,7 +118,7 @@ impl App {
         self.mode = Mode::Edit;
         let original = self.picker.original.take();
         if keep {
-            settings::save(self);
+            settings_file::save(self);
             self.say(tf!("theme: {name}", name = self.theme.name));
         } else if let Some(t) = original {
             self.set_theme(t);
@@ -214,7 +214,7 @@ impl App {
                 self.mode = Mode::Edit;
                 self.editor.original = None;
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(tf!("saved theme {name}", name = self.theme.name));
             }
             Err(e) => self.say(tf!("couldn't save the theme: {e}", e = e)),
@@ -249,7 +249,7 @@ impl App {
                 self.mode = Mode::Edit;
                 self.set_theme(t);
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(tf!("saved new theme {name}", name = name));
             }
             Err(e) => self.say(tf!("couldn't save the theme: {e}", e = e)),
@@ -344,7 +344,7 @@ impl App {
             Ok(()) => {
                 self.set_theme(t);
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(tf!("renamed {old} to {name}", old = old, name = name));
             }
             Err(e) => self.say(tf!("couldn't rename the theme: {e}", e = e)),
@@ -361,7 +361,7 @@ impl App {
             Ok(()) => {
                 self.set_theme(Theme::default_theme());
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(tf!("deleted theme {name}", name = name));
             }
             Err(e) => self.say(tf!("couldn't delete the theme: {e}", e = e)),
