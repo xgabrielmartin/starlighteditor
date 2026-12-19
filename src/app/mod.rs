@@ -1,4 +1,5 @@
 pub(crate) mod browser;
+mod frame;
 mod input;
 mod keymap;
 pub(crate) mod theme_ui;

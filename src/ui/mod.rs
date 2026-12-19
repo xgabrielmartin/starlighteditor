@@ -6,7 +6,7 @@ use ratatui::style::Color;
 use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
-use crate::app::{App, LayerKey, Layout, Meter, Mode, NameBox, PromptKind, StatusField, Target, MENUS, METER_LABEL};
+use crate::app::{App, Layout, Meter, Mode, NameBox, PromptKind, StatusField, Target, MENUS, METER_LABEL};
 use crate::domain::background::LEVELS;
 use crate::domain::text::{cluster_width, clusters, display_col};
 use crate::i18n::t;
@@ -108,52 +108,8 @@ pub(crate) fn draw(f: &mut Frame, app: &mut App) {
 fn draw_all(buf: &mut Buffer, app: &mut App, area: Rect) -> Option<(u16, u16)> {
     let p = app.colors.clone();
     let p = &p;
-    let bar_h = match app.mode {
-        Mode::Find if app.replacing => 2,
-        Mode::Find | Mode::Prompt(_) => 1,
-        _ => 0,
-    };
-    let status = area.height - 1;
-    let edit_h = area.height - 2 - bar_h;
-    let digits = app.doc.lines.len().to_string().len().max(3) as u16;
-    let gutter = if app.line_numbers { digits + 2 } else { 1 };
-    let edit = Rect { x: 0, y: 1, width: area.width, height: edit_h };
-    let text = Rect { x: gutter, y: 1, width: area.width.saturating_sub(gutter + 1), height: edit_h };
-    app.layout = Layout { area, edit, gutter, text, bar: (bar_h > 0).then_some(status - bar_h), status };
-
-    if app.doc.first_changed != usize::MAX {
-        app.widest = None;
-    }
-    app.widest_line();
-    if std::mem::take(&mut app.center) {
-        app.center_cursor();
-    }
-    if app.follow {
-        app.reveal_cursor();
-        app.follow = false;
-    }
-    app.scroll_y = app.scroll_y.min(app.max_scroll());
-    app.scroll_sub = app.scroll_sub.min(app.rows(app.scroll_y).len() - 1);
-    app.scroll_x = app.scroll_x.min(app.max_scroll_x());
-
-    if app.doc.first_changed != usize::MAX {
-        app.hl.invalidate(app.doc.first_changed);
-        app.doc.first_changed = usize::MAX;
-    }
-    app.hl_pending = app.hl.ensure(&app.doc.lines, app.scroll_y, app.scroll_y + edit_h as usize);
-
-    let layer_w = area.width - 1;
-    app.backdrop.resize(layer_w as usize, (area.height - 2) as usize);
-    let dim: f32 = 1.0;
-    let b = &app.backdrop;
-    let key = LayerKey { stamp: b.stamp, kind: b.kind, intensity: b.intensity(), dim: dim.to_bits(), see_through: app.see_through() };
-    let mut layer = std::mem::take(&mut app.layer);
-    if app.layer_key != Some(key) {
-        app.backdrop.transparent = app.see_through();
-        app.backdrop.layer(app.theme.bg, dim, &mut layer);
-        app.layer_key = Some(key);
-    }
-
+    let layer_w = app.prepare_frame(area);
+    let layer = std::mem::take(&mut app.layer);
     let mut cursor = draw_text(buf, app, p, &layer, layer_w);
     app.layer = layer;
     draw_scrollbar(buf, app, p);
