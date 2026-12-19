@@ -1,4 +1,3 @@
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -8,6 +7,9 @@ use ratatui::layout::Rect;
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, Input, Mode, Target};
+use crate::domain::settings::FileView;
+use crate::store::listing::{self, Entry};
+use crate::store::paths;
 use crate::domain::theme::Colors;
 use crate::i18n::t;
 use crate::ui::{button, centered, draw_input, fill, frame_box, put, put_right, set};
@@ -19,30 +21,6 @@ const COLUMN_W: u16 = 28;
 pub const CURRENT: usize = usize::MAX - 1;
 pub const PREVIEW: usize = usize::MAX;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileView {
-    Icon,
-    List,
-    Column,
-}
-
-impl FileView {
-    pub fn name(self) -> &'static str {
-        match self {
-            FileView::Icon => "icon",
-            FileView::List => "list",
-            FileView::Column => "column",
-        }
-    }
-    pub fn parse(s: &str) -> Option<FileView> {
-        match s {
-            "icon" => Some(FileView::Icon),
-            "list" => Some(FileView::List),
-            "column" => Some(FileView::Column),
-            _ => None,
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SortKey {
@@ -52,26 +30,13 @@ pub enum SortKey {
     Kind,
 }
 
-#[derive(Clone, Debug)]
-pub struct Entry {
-    pub name: String,
-    pub path: PathBuf,
-    pub is_dir: bool,
-    pub is_link: bool,
-    pub is_exec: bool,
-    pub size: u64,
-    pub modified: Option<SystemTime>,
-}
-
-impl Entry {
-    fn kind(&self) -> String {
-        if self.is_dir {
-            return t("Folder");
-        }
-        match Path::new(&self.name).extension().and_then(|e| e.to_str()) {
-            Some(e) => tf!("{name} file", name = e.to_uppercase()),
-            None => t("File"),
-        }
+fn entry_kind(e: &Entry) -> String {
+    if e.is_dir {
+        return t("Folder");
+    }
+    match Path::new(&e.name).extension().and_then(|e| e.to_str()) {
+        Some(e) => tf!("{name} file", name = e.to_uppercase()),
+        None => t("File"),
     }
 }
 
@@ -88,30 +53,10 @@ pub struct Listing {
 
 pub fn read_listing(dir: &Path, hidden: bool, sort: (SortKey, bool)) -> Listing {
     let mut l = Listing { dir: dir.to_path_buf(), ..Listing::default() };
-    match std::fs::read_dir(dir) {
-        Ok(rd) => {
-            for e in rd.flatten() {
-                if l.all.len() >= CAP {
-                    l.more += 1;
-                    continue;
-                }
-                let name = e.file_name().to_string_lossy().into_owned();
-                if !hidden && name.starts_with('.') {
-                    continue;
-                }
-                let path = e.path();
-                let link = e.file_type().is_ok_and(|t| t.is_symlink());
-                let meta = std::fs::metadata(&path).ok();
-                l.all.push(Entry {
-                    name,
-                    is_dir: meta.as_ref().is_some_and(std::fs::Metadata::is_dir),
-                    is_link: link,
-                    is_exec: meta.as_ref().is_some_and(|m| m.is_file() && is_executable(m)),
-                    size: meta.as_ref().map_or(0, std::fs::Metadata::len),
-                    modified: meta.and_then(|m| m.modified().ok()),
-                    path,
-                });
-            }
+    match listing::read_dir(dir, hidden, CAP) {
+        Ok(contents) => {
+            l.all = contents.entries;
+            l.more = contents.more;
         }
         Err(e) => l.error = Some(match e.kind() {
             std::io::ErrorKind::PermissionDenied => t("no permission to open this folder"),
@@ -130,7 +75,7 @@ fn sort_entries(v: &mut [Entry], (key, asc): (SortKey, bool)) {
             SortKey::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
             SortKey::Size => a.size.cmp(&b.size),
             SortKey::Modified => a.modified.cmp(&b.modified),
-            SortKey::Kind => a.kind().cmp(&b.kind()).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+            SortKey::Kind => entry_kind(a).cmp(&entry_kind(b)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
         };
         dirs.then(if asc { by } else { by.reverse() })
     });
@@ -296,32 +241,6 @@ impl Browser {
     }
 }
 
-#[cfg(unix)]
-fn is_executable(m: &std::fs::Metadata) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    m.permissions().mode() & 0o111 != 0
-}
-
-#[cfg(not(unix))]
-fn is_executable(_: &std::fs::Metadata) -> bool {
-    false
-}
-
-fn root_dir() -> PathBuf {
-    std::env::current_dir().ok().and_then(|d| d.ancestors().last().map(Path::to_path_buf)).unwrap_or_else(|| PathBuf::from(std::path::MAIN_SEPARATOR_STR))
-}
-
-fn looks_binary(path: &Path) -> bool {
-    if !std::fs::metadata(path).is_ok_and(|m| m.is_file()) {
-        return false;
-    }
-    let mut buf = [0u8; 8192];
-    let Ok(n) = std::fs::File::open(path).and_then(|mut f| f.read(&mut buf)) else { return false };
-    let s = &buf[..n];
-    let controls = s.iter().filter(|&&b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r' | 0x0c)).count();
-    s.contains(&0) || controls * 20 > s.len() || std::str::from_utf8(s).err().is_some_and(|e| e.error_len().is_some())
-}
-
 fn human_size(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut v = n as f64;
@@ -380,7 +299,7 @@ impl App {
                 abs.parent().map(Path::to_path_buf)
             })
             .filter(|d| d.is_dir());
-        let dir = file_dir.clone().or_else(|| std::env::current_dir().ok()).unwrap_or_else(root_dir);
+        let dir = file_dir.clone().or_else(|| std::env::current_dir().ok()).unwrap_or_else(paths::root_dir);
         let mut b = Browser::new(dir, self.file_view, self.show_hidden);
         if let (Some(name), true) = (self.doc.path.as_ref().and_then(|p| p.file_name()), file_dir.is_some()) {
             if let Some(i) = b.cur.shown.iter().position(|e| e.path.file_name() == Some(name)) {
@@ -406,7 +325,7 @@ impl App {
             b.go(e.path.clone(), None);
             return;
         }
-        if looks_binary(&e.path) && b.binary_ok.as_deref() != Some(e.path.as_path()) {
+        if listing::looks_binary(&e.path) && b.binary_ok.as_deref() != Some(e.path.as_path()) {
             b.note = Some(tf!("{name} looks like a binary file; open it again to edit anyway", name = e.name));
             b.binary_ok = Some(e.path.clone());
             return;
@@ -495,12 +414,12 @@ impl App {
             Some(Target::BrowserView(v)) => {
                 b.set_view(v);
                 self.file_view = v;
-                crate::store::settings_file::save(self);
+                self.save_settings();
             }
             Some(Target::BrowserHidden) => {
                 b.toggle_hidden();
                 self.show_hidden = b.hidden;
-                crate::store::settings_file::save(self);
+                self.save_settings();
             }
             Some(Target::BrowserOpen) => self.browser_activate(),
             Some(Target::Dialog | Target::BrowserBody | Target::BrowserFilter) => {}
@@ -692,7 +611,7 @@ fn draw_list(buf: &mut Buffer, app: &mut App, p: &Colors, body: Rect) {
         let size = if e.is_dir { "--".to_string() } else { human_size(e.size) };
         put_right(buf, body.x + name_w + size_w, y, &size, fg, bg);
         put(buf, body.x + name_w + size_w + 3, y, &when(e.modified), fg, bg, date_w - 1);
-        put(buf, body.x + name_w + size_w + date_w + 4, y, &e.kind(), fg, bg, kind_w - 1);
+        put(buf, body.x + name_w + size_w + date_w + 4, y, &entry_kind(e), fg, bg, kind_w - 1);
         app.hits.push((row, t));
     }
     draw_scrollbar(buf, p, body.x + w, body.y + 1, body.height.saturating_sub(1), total, off);
@@ -790,13 +709,4 @@ fn draw_columns(buf: &mut Buffer, app: &mut App, p: &Colors, body: Rect) {
         draw_column(buf, app, p, l, col, Rect { x, width: width.min(body.x + body.width - x), ..body });
     }
     app.browser = Some(b);
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn spots_binary_files() {
-        assert!(super::looks_binary(std::path::Path::new("src/galaxy_bg.bin")));
-        assert!(!super::looks_binary(std::path::Path::new("src/browser.rs")));
-    }
 }

@@ -309,7 +309,7 @@ mod caret_block_tests {
         let dir = std::env::temp_dir().join(format!("caret-block-test-{}", std::process::id()));
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let mut app = crate::app::App::new(None);
-        app.caret_shape = crate::app::CaretShape::Block;
+        app.caret_shape = crate::domain::settings::CaretShape::Block;
         app.poke_caret();
         let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
         term.draw(|f| crate::ui::draw(f, &mut app)).unwrap();
@@ -380,6 +380,62 @@ mod menu_key_tests {
         press(&mut app, KeyCode::Enter);
         assert!(app.menu.is_none());
         assert_eq!(app.mode, Mode::About);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+mod settings_tests {
+    #[test]
+    fn old_settings_carry_over_and_digital_rain_falls_back() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("edit-settings-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("edit")).unwrap();
+        std::fs::write(dir.join("edit/settings"), "background=matrix\nmatrix_intensity=6\nmatrix_speed=2\nstarlight1_speed=7\n").unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        let app = crate::app::App::new(None);
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Galaxy(0));
+        assert_eq!(app.backdrop.speed(), 7, "settings from the old folder were carried over");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+mod rename_tests {
+    #[test]
+    fn galaxy_settings_carry_over_to_starlight() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("starlighteditor-starlight-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sedit")).unwrap();
+        std::fs::write(dir.join("sedit/settings"), "background=galaxy8\ngalaxy8_intensity=6\ngalaxy8_speed=2\ngalaxy_speed=9\n").unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        let mut app = crate::app::App::new(None);
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Galaxy(4));
+        assert_eq!(app.backdrop.kind.name(), "Starlight 5");
+        assert_eq!((app.backdrop.intensity(), app.backdrop.speed()), (6, 2));
+        assert_eq!(app.backdrop.levels[crate::domain::background::Kind::Galaxy(0).index()].1, 9, "Galaxy's speed is now Starlight 1's");
+        app.save_settings();
+        let saved = std::fs::read_to_string(dir.join("starlighteditor/settings")).unwrap();
+        assert!(saved.contains("background=starlight5") && saved.contains("starlight5_speed=2") && !saved.contains("galaxy"), "{saved}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+mod write_tests {
+    #[test]
+    fn settings_are_written_only_when_they_change() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("starlighteditor-write-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        let file = dir.join("starlighteditor/settings");
+        let mut app = crate::app::App::new(None);
+        app.save_settings();
+        assert!(file.is_file(), "the first save writes the file");
+        std::fs::remove_file(&file).unwrap();
+        app.save_settings();
+        assert!(!file.exists(), "nothing changed, so nothing is written");
+        app.line_numbers = !app.line_numbers;
+        app.save_settings();
+        assert!(file.is_file(), "a change is written");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

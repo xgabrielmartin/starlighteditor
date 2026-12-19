@@ -11,6 +11,7 @@ use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
 
 use crate::app;
+use crate::domain::settings::CaretShape;
 use crate::ui;
 
 pub(crate) fn run(app: &mut app::App) -> anyhow::Result<()> {
@@ -58,11 +59,11 @@ fn draw(terminal: &mut Terminal<CrosstermBackend<BufWriter<io::Stdout>>>, app: &
     let started = std::time::Instant::now();
     queue!(terminal.backend_mut(), BeginSynchronizedUpdate, cursor::Hide)?;
     if std::mem::take(&mut app.caret_shape_dirty) {
-        let shape = if app.nav { app::CaretShape::Block } else { app.caret_shape };
+        let shape = if app.nav { CaretShape::Block } else { app.caret_shape };
         let style = match shape {
-            app::CaretShape::Line => cursor::SetCursorStyle::SteadyBar,
-            app::CaretShape::Block => cursor::SetCursorStyle::SteadyBlock,
-            app::CaretShape::Underscore => cursor::SetCursorStyle::SteadyUnderScore,
+            CaretShape::Line => cursor::SetCursorStyle::SteadyBar,
+            CaretShape::Block => cursor::SetCursorStyle::SteadyBlock,
+            CaretShape::Underscore => cursor::SetCursorStyle::SteadyUnderScore,
         };
         queue!(terminal.backend_mut(), style)?;
     }

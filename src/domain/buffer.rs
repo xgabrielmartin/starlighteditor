@@ -1,11 +1,8 @@
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
-
-pub const TAB: usize = 4;
+use crate::domain::text::{byte_at, char_len, col_at_display, display_col, next_boundary, prev_boundary, snap, TAB};
 const UNDO_LIMIT: usize = 400;
 const GROUP_GAP: Duration = Duration::from_millis(900);
 
@@ -53,182 +50,6 @@ pub struct Doc {
     last_edit: Instant,
 }
 
-pub fn byte_at(s: &str, col: usize) -> usize {
-    s.char_indices().nth(col).map_or(s.len(), |(b, _)| b)
-}
-
-pub fn char_len(s: &str) -> usize {
-    s.chars().count()
-}
-
-pub fn char_width(c: char) -> usize {
-    if c == '\t' {
-        return 1;
-    }
-    if (c as u32) < 0x20 || c == '\u{7f}' {
-        return 1;
-    }
-    c.width().unwrap_or(1)
-}
-
-pub fn clusters(s: &str) -> impl Iterator<Item = (usize, usize, &str)> {
-    let mut col = 0;
-    s.grapheme_indices(true).map(move |(b, g)| {
-        let c = col;
-        col += g.chars().count();
-        (c, b, g)
-    })
-}
-
-pub fn cluster_width(g: &str, at: usize) -> usize {
-    match g.chars().next() {
-        Some('\t') => TAB - at % TAB,
-        Some(c) if c.is_control() => 1,
-        Some(_) => g.width().clamp(1, 2),
-        None => 0,
-    }
-}
-
-pub fn prev_boundary(s: &str, col: usize) -> usize {
-    clusters(s).map(|(c, _, _)| c).take_while(|&c| c < col).last().unwrap_or(0)
-}
-
-pub fn next_boundary(s: &str, col: usize) -> usize {
-    clusters(s).map(|(c, _, g)| c + g.chars().count()).find(|&e| e > col).unwrap_or_else(|| char_len(s))
-}
-
-pub fn snap(s: &str, col: usize, forward: bool) -> usize {
-    let mut last = 0;
-    for (c, _, _) in clusters(s) {
-        if c == col {
-            return c;
-        }
-        if c > col {
-            return if forward { c } else { last };
-        }
-        last = c;
-    }
-    let n = char_len(s);
-    if col >= n || forward { n } else { last }
-}
-
-pub fn display_col(s: &str, col: usize) -> usize {
-    let mut x = 0;
-    for (c, _, g) in clusters(s) {
-        if c >= col {
-            break;
-        }
-        x += cluster_width(g, x);
-    }
-    x
-}
-
-pub fn col_at_display(s: &str, x: usize) -> usize {
-    let mut at = 0;
-    for (i, _, g) in clusters(s) {
-        let w = cluster_width(g, at);
-        if x < at + w {
-            return if x - at > (w - 1) / 2 && w > 1 { i + g.chars().count() } else { i };
-        }
-        at += w;
-    }
-    char_len(s)
-}
-
-fn link_target(path: &Path) -> PathBuf {
-    let mut p = path.to_path_buf();
-    for _ in 0..40 {
-        let Ok(to) = std::fs::read_link(&p) else { break };
-        p = if to.is_absolute() { to } else { p.parent().unwrap_or(Path::new("")).join(to) };
-    }
-    p
-}
-
-fn write_safely(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let target = link_target(path);
-    let old = std::fs::metadata(&target).ok();
-    if old.is_some() {
-        std::fs::OpenOptions::new().write(true).open(&target)?;
-    }
-    #[cfg(unix)]
-    let linked = old.as_ref().is_some_and(|m| std::os::unix::fs::MetadataExt::nlink(m) > 1);
-    #[cfg(not(unix))]
-    let linked = false;
-    let dir = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let name = target.file_name().map_or_else(|| "untitled".into(), |n| n.to_string_lossy().into_owned());
-    let mut made = None;
-    if !linked {
-        for n in 0..100 {
-            let tmp = dir.join(format!(".{name}.starlighteditor-{}-{n}.tmp", std::process::id()));
-            match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
-                Ok(f) => {
-                    made = Some((tmp, f));
-                    break;
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(_) => break,
-            }
-        }
-    }
-    let Some((tmp, mut f)) = made else { return std::fs::write(&target, bytes) };
-    let done = (|| {
-        #[cfg(unix)]
-        if let Some(m) = &old {
-            use std::os::unix::fs::MetadataExt;
-            if f.metadata()?.uid() != m.uid() || f.metadata()?.gid() != m.gid() {
-                return Ok(false);
-            }
-        }
-        std::io::Write::write_all(&mut f, bytes)?;
-        f.sync_all()?;
-        if let Some(m) = &old {
-            f.set_permissions(m.permissions())?;
-        }
-        drop(f);
-        std::fs::rename(&tmp, &target)?;
-        Ok(true)
-    })();
-    match done {
-        Ok(true) => Ok(()),
-        Ok(false) => {
-            let _ = std::fs::remove_file(&tmp);
-            std::fs::write(&target, bytes)
-        }
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(e)
-        }
-    }
-}
-
-pub fn wrap_rows(line: &str, width: usize) -> Vec<(usize, usize, usize)> {
-    let width = width.max(1);
-    let mut rows = vec![(0, 0, 0)];
-    let (mut row_d, mut d) = (0, 0);
-    let mut brk = None;
-    for (i, b, g) in clusters(line) {
-        let w = cluster_width(g, d);
-        if d + w - row_d > width && d > row_d {
-            let at = brk.take().unwrap_or((i, d, b));
-            rows.push(at);
-            row_d = at.1;
-            if d + w - row_d > width && d > row_d {
-                rows.push((i, d, b));
-                row_d = d;
-            }
-        }
-        d += w;
-        if g == " " || g == "\t" {
-            brk = Some((i + 1, d, b + 1));
-        }
-    }
-    rows
-}
-
-pub fn row_of(rows: &[(usize, usize, usize)], col: usize) -> usize {
-    rows.iter().rposition(|r| r.0 <= col).unwrap_or(0)
-}
-
 fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
@@ -252,19 +73,21 @@ impl Doc {
         }
     }
 
-    pub fn open(path: &Path) -> std::io::Result<(Doc, bool)> {
+
+    pub fn needs_save(&self, on_disk: bool) -> bool {
+        let empty = self.lines.len() == 1 && self.lines[0].is_empty();
+        self.dirty && !(empty && !on_disk)
+    }
+
+    pub fn file_name(&self) -> Option<String> {
+        self.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned())
+    }
+
+    pub fn from_text(text: &str) -> Doc {
         let mut doc = Doc::empty();
-        doc.path = Some(path.to_path_buf());
-        let Ok(meta) = std::fs::metadata(path) else { return Ok((doc, true)) };
-        if !meta.is_file() && !meta.is_dir() {
-            return Err(std::io::Error::other("not a regular file"));
-        }
-        let bytes = std::fs::read(path)?;
-        let lossy = std::str::from_utf8(&bytes).is_err();
-        let text = String::from_utf8_lossy(&bytes);
         doc.crlf = text.contains("\r\n");
         doc.trailing_newline = text.is_empty() || text.ends_with('\n');
-        let text = if doc.crlf { text.replace("\r\n", "\n") } else { text.into_owned() };
+        let text = if doc.crlf { text.replace("\r\n", "\n") } else { text.to_string() };
         let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
         if doc.trailing_newline && lines.len() > 1 {
             lines.pop();
@@ -273,36 +96,24 @@ impl Doc {
             lines.push(String::new());
         }
         doc.lines = lines;
-        Ok((doc, !lossy))
+        doc
     }
 
-    pub fn save(&mut self) -> std::io::Result<()> {
-        let path = self.path.clone().ok_or_else(|| std::io::Error::other("no file name"))?;
+    pub fn to_text(&self) -> String {
         let nl = if self.crlf { "\r\n" } else { "\n" };
         let mut out = self.lines.join(nl);
         if self.trailing_newline && !(self.lines.len() == 1 && self.lines[0].is_empty()) {
             out.push_str(nl);
         }
-        write_safely(&path, out.as_bytes())?;
+        out
+    }
+
+    pub fn mark_saved(&mut self) {
         self.dirty = false;
         for s in self.undo.iter_mut().chain(self.redo.iter_mut()) {
             s.dirty = true;
         }
         self.break_group();
-        Ok(())
-    }
-
-    pub fn needs_save(&self) -> bool {
-        let empty = self.lines.len() == 1 && self.lines[0].is_empty();
-        let on_disk = self.path.as_ref().is_some_and(|p| p.exists());
-        self.dirty && !(empty && !on_disk)
-    }
-
-    pub fn name(&self) -> String {
-        self.path
-            .as_ref()
-            .and_then(|p| p.file_name())
-            .map_or_else(|| crate::i18n::t("untitled"), |n| n.to_string_lossy().into_owned())
     }
 
     pub fn line_len(&self, line: usize) -> usize {
@@ -691,6 +502,7 @@ impl Doc {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::text::{col_at_display, display_col, wrap_rows};
 
     fn doc(text: &str) -> Doc {
         let mut d = Doc::empty();
@@ -720,11 +532,11 @@ mod tests {
     fn empty_new_buffer_needs_no_save() {
         let mut d = Doc::empty();
         d.insert("oops");
-        assert!(d.needs_save());
+        assert!(d.needs_save(false));
         for _ in 0..4 {
             d.backspace(false);
         }
-        assert!(d.dirty && !d.needs_save(), "typed then deleted it all: quit cleanly");
+        assert!(d.dirty && !d.needs_save(false), "typed then deleted it all: quit cleanly");
     }
 
     #[test]
@@ -785,37 +597,5 @@ mod tests {
         assert_eq!(d.lines, vec!["    a", "    b"]);
         d.indent_lines(true);
         assert_eq!(d.lines, vec!["a", "b"]);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn saves_replace_the_file_whole_and_keep_permissions_and_links() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("starlighteditor-safe-save-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let (file, link) = (dir.join("run.sh"), dir.join("link.sh"));
-        std::fs::write(&file, "old\n").unwrap();
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o750)).unwrap();
-        std::os::unix::fs::symlink("run.sh", &link).unwrap();
-        let (mut d, _) = Doc::open(&link).unwrap();
-        d.insert("new ");
-        d.save().unwrap();
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), "new old\n");
-        assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink(), "the link stays a link");
-        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o750);
-        let names: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name()).collect();
-        assert_eq!(names.len(), 2, "no temporary file left behind: {names:?}");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_pipe_is_refused_instead_of_hanging() {
-        let dir = std::env::temp_dir().join(format!("starlighteditor-fifo-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let fifo = dir.join("notes.txt");
-        assert!(std::process::Command::new("mkfifo").arg(&fifo).status().unwrap().success());
-        assert!(Doc::open(&fifo).is_err());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1674,6 +1674,7 @@ dependencies = [
  "dirs",
  "ratatui",
  "syntect",
+ "thiserror 2.0.21",
  "two-face",
  "unicode-segmentation",
  "unicode-width",

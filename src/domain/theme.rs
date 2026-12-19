@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use crate::domain::background::mix;
 
 pub const TERMINAL_BG: u32 = 0x0100_0000;
@@ -207,99 +205,12 @@ impl Theme {
             syntax: std::array::from_fn(|i| self.syntax_color(i)),
         }
     }
-
-    pub fn to_file(&self) -> String {
-        use std::fmt::Write as _;
-        let mut s = format!("name={}\nbackground=#{:06x}\nforeground=#{:06x}\n", self.name, self.bg, self.fg);
-        if let Some(c) = self.sel_bg {
-            let _ = writeln!(s, "selection=#{c:06x}");
-        }
-        if let Some(c) = self.cursor {
-            let _ = writeln!(s, "cursor=#{c:06x}");
-        }
-        for (i, c) in self.ansi.iter().enumerate() {
-            let _ = writeln!(s, "palette{i}=#{c:06x}");
-        }
-        for (cat, c) in CATEGORIES.iter().zip(&self.syntax) {
-            if let Some(c) = c {
-                let _ = writeln!(s, "{}=#{c:06x}", cat.to_lowercase());
-            }
-        }
-        s
-    }
-
-    pub fn from_file(text: &str) -> Option<Theme> {
-        let mut t = Theme::default_theme();
-        t.custom = true;
-        t.name.clear();
-        for line in text.lines() {
-            let Some((k, v)) = line.split_once('=') else { continue };
-            let (k, v) = (k.trim(), v.trim());
-            let hex = || parse_hex(v);
-            match k {
-                "name" => t.name = v.to_string(),
-                "background" => t.bg = hex()?,
-                "foreground" => t.fg = hex()?,
-                "selection" => t.sel_bg = hex(),
-                "cursor" => t.cursor = hex(),
-                _ => {
-                    if let Some(i) = k.strip_prefix("palette").and_then(|n| n.parse::<usize>().ok()).filter(|&i| i < 16) {
-                        t.ansi[i] = hex()?;
-                    } else if let Some(i) = CATEGORIES.iter().position(|c| c.eq_ignore_ascii_case(k)) {
-                        t.syntax[i] = hex();
-                    }
-                }
-            }
-        }
-        (!t.name.is_empty()).then_some(t)
-    }
 }
 
 pub fn parse_hex(s: &str) -> Option<u32> {
     let s = s.trim().trim_start_matches('#');
     let s = if s.len() == 3 { s.chars().flat_map(|c| [c, c]).collect::<String>() } else { s.to_string() };
     (s.len() == 6).then(|| u32::from_str_radix(&s, 16).ok()).flatten()
-}
-
-pub fn themes_dir() -> Option<PathBuf> {
-    crate::store::settings_file::config_dir().map(|d| d.join("themes"))
-}
-
-fn file_name(name: &str) -> String {
-    let safe: String = name.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '.' { c } else { '_' }).collect();
-    format!("{safe}.theme")
-}
-
-pub fn all() -> Vec<Theme> {
-    let mut list = vec![Theme::default_theme()];
-    list.extend(custom_themes());
-    list.extend(BUILT_IN.iter().map(Theme::from_data));
-    list
-}
-
-pub fn custom_themes() -> Vec<Theme> {
-    let mut out: Vec<Theme> = themes_dir()
-        .and_then(|d| std::fs::read_dir(d).ok())
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "theme"))
-        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
-        .filter_map(|t| Theme::from_file(&t))
-        .collect();
-    out.sort_by_key(|t| t.name.to_lowercase());
-    out
-}
-
-pub fn save_custom(t: &Theme) -> std::io::Result<()> {
-    let dir = themes_dir().ok_or_else(|| std::io::Error::other("no home folder"))?;
-    std::fs::create_dir_all(&dir)?;
-    std::fs::write(dir.join(file_name(&t.name)), t.to_file())
-}
-
-pub fn delete_custom(name: &str) -> std::io::Result<()> {
-    let dir = themes_dir().ok_or_else(|| std::io::Error::other("no home folder"))?;
-    std::fs::remove_file(dir.join(file_name(name)))
 }
 
 #[cfg(test)]
@@ -317,7 +228,7 @@ mod tests {
         t.name = "My Theme".into();
         t.custom = true;
         t.syntax[3] = Some(0x123456);
-        let back = Theme::from_file(&t.to_file()).unwrap();
+        let back = crate::store::themes::from_text(&crate::store::themes::to_text(&t)).unwrap();
         assert_eq!(back, t);
     }
 
