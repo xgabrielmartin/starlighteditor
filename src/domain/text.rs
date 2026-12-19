@@ -1,17 +1,17 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-pub const TAB: usize = 4;
+pub(crate) const TAB: usize = 4;
 
-pub fn byte_at(s: &str, col: usize) -> usize {
+pub(crate) fn byte_at(s: &str, col: usize) -> usize {
     s.char_indices().nth(col).map_or(s.len(), |(b, _)| b)
 }
 
-pub fn char_len(s: &str) -> usize {
+pub(crate) fn char_len(s: &str) -> usize {
     s.chars().count()
 }
 
-pub fn char_width(c: char) -> usize {
+pub(crate) fn char_width(c: char) -> usize {
     if c == '\t' {
         return 1;
     }
@@ -21,7 +21,7 @@ pub fn char_width(c: char) -> usize {
     c.width().unwrap_or(1)
 }
 
-pub fn clusters(s: &str) -> impl Iterator<Item = (usize, usize, &str)> {
+pub(crate) fn clusters(s: &str) -> impl Iterator<Item = (usize, usize, &str)> {
     let mut col = 0;
     s.grapheme_indices(true).map(move |(b, g)| {
         let c = col;
@@ -30,7 +30,7 @@ pub fn clusters(s: &str) -> impl Iterator<Item = (usize, usize, &str)> {
     })
 }
 
-pub fn cluster_width(g: &str, at: usize) -> usize {
+pub(crate) fn cluster_width(g: &str, at: usize) -> usize {
     match g.chars().next() {
         Some('\t') => TAB - at % TAB,
         Some(c) if c.is_control() => 1,
@@ -39,15 +39,15 @@ pub fn cluster_width(g: &str, at: usize) -> usize {
     }
 }
 
-pub fn prev_boundary(s: &str, col: usize) -> usize {
+pub(crate) fn prev_boundary(s: &str, col: usize) -> usize {
     clusters(s).map(|(c, _, _)| c).take_while(|&c| c < col).last().unwrap_or(0)
 }
 
-pub fn next_boundary(s: &str, col: usize) -> usize {
+pub(crate) fn next_boundary(s: &str, col: usize) -> usize {
     clusters(s).map(|(c, _, g)| c + g.chars().count()).find(|&e| e > col).unwrap_or_else(|| char_len(s))
 }
 
-pub fn snap(s: &str, col: usize, forward: bool) -> usize {
+pub(crate) fn snap(s: &str, col: usize, forward: bool) -> usize {
     let mut last = 0;
     for (c, _, _) in clusters(s) {
         if c == col {
@@ -62,7 +62,7 @@ pub fn snap(s: &str, col: usize, forward: bool) -> usize {
     if col >= n || forward { n } else { last }
 }
 
-pub fn display_col(s: &str, col: usize) -> usize {
+pub(crate) fn display_col(s: &str, col: usize) -> usize {
     let mut x = 0;
     for (c, _, g) in clusters(s) {
         if c >= col {
@@ -73,7 +73,7 @@ pub fn display_col(s: &str, col: usize) -> usize {
     x
 }
 
-pub fn col_at_display(s: &str, x: usize) -> usize {
+pub(crate) fn col_at_display(s: &str, x: usize) -> usize {
     let mut at = 0;
     for (i, _, g) in clusters(s) {
         let w = cluster_width(g, at);
@@ -84,7 +84,7 @@ pub fn col_at_display(s: &str, x: usize) -> usize {
     }
     char_len(s)
 }
-pub fn wrap_rows(line: &str, width: usize) -> Vec<(usize, usize, usize)> {
+pub(crate) fn wrap_rows(line: &str, width: usize) -> Vec<(usize, usize, usize)> {
     let width = width.max(1);
     let mut rows = vec![(0, 0, 0)];
     let (mut row_d, mut d) = (0, 0);
@@ -108,6 +108,6 @@ pub fn wrap_rows(line: &str, width: usize) -> Vec<(usize, usize, usize)> {
     rows
 }
 
-pub fn row_of(rows: &[(usize, usize, usize)], col: usize) -> usize {
+pub(crate) fn row_of(rows: &[(usize, usize, usize)], col: usize) -> usize {
     rows.iter().rposition(|r| r.0 <= col).unwrap_or(0)
 }

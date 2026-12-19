@@ -15,7 +15,7 @@ pub(crate) const PREVIEW: usize = usize::MAX;
 
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SortKey {
+pub(crate) enum SortKey {
     Name,
     Size,
     Modified,
@@ -39,17 +39,17 @@ pub(crate) fn entry_kind(e: &Entry) -> String {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Listing {
-    pub dir: PathBuf,
-    pub all: Vec<Entry>,
-    pub shown: Vec<Entry>,
-    pub more: usize,
-    pub error: Option<String>,
-    pub selected: usize,
-    pub offset: usize,
+pub(crate) struct Listing {
+    pub(crate) dir: PathBuf,
+    pub(crate) all: Vec<Entry>,
+    pub(crate) shown: Vec<Entry>,
+    pub(crate) more: usize,
+    pub(crate) error: Option<String>,
+    pub(crate) selected: usize,
+    pub(crate) offset: usize,
 }
 
-pub fn read_listing(dir: &Path, hidden: bool, sort: Sort) -> Listing {
+fn read_listing(dir: &Path, hidden: bool, sort: Sort) -> Listing {
     let mut l = Listing { dir: dir.to_path_buf(), ..Listing::default() };
     match listing::read_dir(dir, hidden, CAP) {
         Ok(contents) => {
@@ -79,22 +79,22 @@ fn sort_entries(v: &mut [Entry], Sort { key, ascending }: Sort) {
     });
 }
 
-pub struct Browser {
-    pub view: FileView,
-    pub cur: Listing,
-    pub parents: Vec<Listing>,
-    pub preview: Option<Listing>,
-    pub filter: Input,
-    pub hidden: bool,
-    pub sort: Sort,
-    pub rows: usize,
-    pub per_row: usize,
-    pub binary_ok: Option<PathBuf>,
-    pub note: Option<String>,
+pub(crate) struct Browser {
+    pub(crate) view: FileView,
+    pub(crate) cur: Listing,
+    pub(crate) parents: Vec<Listing>,
+    pub(crate) preview: Option<Listing>,
+    pub(crate) filter: Input,
+    pub(crate) hidden: bool,
+    pub(crate) sort: Sort,
+    pub(crate) rows: usize,
+    pub(crate) per_row: usize,
+    binary_ok: Option<PathBuf>,
+    pub(crate) note: Option<String>,
 }
 
 impl Browser {
-    pub fn new(dir: PathBuf, view: FileView, hidden: bool) -> Browser {
+    pub(crate) fn new(dir: PathBuf, view: FileView, hidden: bool) -> Browser {
         let mut b = Browser {
             view,
             cur: Listing::default(),
@@ -158,7 +158,7 @@ impl Browser {
         };
     }
 
-    pub fn selected(&self) -> Option<&Entry> {
+    pub(crate) fn selected(&self) -> Option<&Entry> {
         self.cur.shown.get(self.cur.selected)
     }
 
@@ -170,7 +170,7 @@ impl Browser {
         self.refresh_preview();
     }
 
-    pub fn set_view(&mut self, v: FileView) {
+    pub(crate) fn set_view(&mut self, v: FileView) {
         self.view = v;
         self.refresh_parents();
         self.refresh_preview();
@@ -188,14 +188,14 @@ impl Browser {
         self.reveal();
     }
 
-    pub fn toggle_hidden(&mut self) {
+    fn toggle_hidden(&mut self) {
         self.hidden = !self.hidden;
         let sel = self.selected().map(|e| e.path.clone());
         let dir = self.cur.dir.clone();
         self.go(dir, sel.as_deref());
     }
 
-    pub fn up(&mut self) {
+    pub(crate) fn up(&mut self) {
         let dir = self.cur.dir.clone();
         if let Some(parent) = dir.parent() {
             self.go(parent.to_path_buf(), Some(&dir));
@@ -229,7 +229,7 @@ impl Browser {
         }
     }
 
-    pub fn scroll(&mut self, by: isize) {
+    pub(crate) fn scroll(&mut self, by: isize) {
         let total = match self.view {
             FileView::Icon => self.cur.shown.len().div_ceil(self.per_row.max(1)),
             _ => self.cur.shown.len(),
@@ -240,7 +240,7 @@ impl Browser {
 }
 
 impl App {
-    pub fn open_browser(&mut self) {
+    pub(crate) fn open_browser(&mut self) {
         let file_dir = self
             .doc
             .path
@@ -285,7 +285,7 @@ impl App {
         self.load(&e.path);
     }
 
-    pub fn browser_key(&mut self, k: KeyEvent) {
+    pub(crate) fn browser_key(&mut self, k: KeyEvent) {
         let Some(b) = self.browser.as_mut() else { return };
         let sel = b.cur.selected;
         let per = b.per_row.max(1);
@@ -325,7 +325,7 @@ impl App {
         }
     }
 
-    pub fn browser_click(&mut self, target: Option<Target>, double: bool) {
+    pub(crate) fn browser_click(&mut self, target: Option<Target>, double: bool) {
         let Some(b) = self.browser.as_mut() else { return };
         match target {
             Some(Target::BrowserItem(col, i)) => {
@@ -378,7 +378,7 @@ impl App {
         }
     }
 
-    pub fn browser_wheel(&mut self, by: isize) {
+    pub(crate) fn browser_wheel(&mut self, by: isize) {
         if let Some(b) = self.browser.as_mut() {
             b.scroll(by);
         }

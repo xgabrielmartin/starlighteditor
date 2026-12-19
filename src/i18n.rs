@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub const LANGUAGES: &[(&str, &str, &str)] = &[
+const LANGUAGES: &[(&str, &str, &str)] = &[
     ("ar", "العربية", include_str!("lang/ar.txt")),
     ("bg", "Български", include_str!("lang/bg.txt")),
     ("bn", "বাংলা", include_str!("lang/bn.txt")),
@@ -58,7 +58,7 @@ struct Catalog {
 
 static CURRENT: OnceLock<Catalog> = OnceLock::new();
 
-pub fn init(setting: &str) {
+pub(crate) fn init(setting: &str) {
     let tag = match setting.trim() {
         "" | "auto" => detect(),
         s => supported(s).unwrap_or_else(detect),
@@ -91,7 +91,7 @@ fn parse(file: &str) -> HashMap<String, String> {
         .collect()
 }
 
-pub fn t(s: &str) -> String {
+pub(crate) fn t(s: &str) -> String {
     match CURRENT.get() {
         Some(c) => lookup(c, s),
         None => s.to_string(),
@@ -106,7 +106,7 @@ fn lookup(c: &Catalog, s: &str) -> String {
     format!("{lead}{word}{trail}")
 }
 
-pub fn tf(s: &str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
+pub(crate) fn tf(s: &str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
     let mut out = t(s);
     for (name, value) in args {
         out = out.replace(&format!("{{{name}}}"), &value.to_string());
@@ -137,7 +137,7 @@ fn detect() -> &'static str {
     std::env::var("LANG").ok().and_then(|v| supported(&v)).unwrap_or("en")
 }
 
-pub fn supported(raw: &str) -> Option<&'static str> {
+fn supported(raw: &str) -> Option<&'static str> {
     let latin = raw.contains("@latin");
     let clean = raw.split(['.', '@']).next().unwrap_or("").replace('_', "-");
     let parts: Vec<&str> = clean.split('-').filter(|p| !p.is_empty()).collect();
@@ -190,7 +190,7 @@ mod platform {
         fn CFRelease(cf: CFTypeRef);
     }
 
-    pub fn preferred() -> Vec<String> {
+    fn preferred() -> Vec<String> {
         let mut out = Vec::new();
         unsafe {
             let list = CFLocaleCopyPreferredLanguages();
@@ -219,7 +219,7 @@ mod platform {
         fn GetUserPreferredUILanguages(flags: u32, count: *mut u32, buffer: *mut u16, size: *mut u32) -> i32;
     }
 
-    pub fn preferred() -> Vec<String> {
+    fn preferred() -> Vec<String> {
         let (mut count, mut size) = (0u32, 0u32);
         unsafe {
             if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, std::ptr::null_mut(), &mut size) == 0 || size == 0 {
@@ -236,7 +236,7 @@ mod platform {
 
 #[cfg(not(any(target_os = "macos", windows)))]
 mod platform {
-    pub fn preferred() -> Vec<String> {
+    pub(super) fn preferred() -> Vec<String> {
         Vec::new()
     }
 }

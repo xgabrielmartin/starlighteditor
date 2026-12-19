@@ -7,19 +7,19 @@ const UNDO_LIMIT: usize = 400;
 const GROUP_GAP: Duration = Duration::from_millis(900);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
-pub struct Pos {
-    pub line: usize,
-    pub col: usize,
+pub(crate) struct Pos {
+    pub(crate) line: usize,
+    pub(crate) col: usize,
 }
 
 impl Pos {
-    pub fn new(line: usize, col: usize) -> Pos {
+    pub(crate) fn new(line: usize, col: usize) -> Pos {
         Pos { line, col }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EditKind {
+enum EditKind {
     None,
     Insert,
     Delete,
@@ -34,16 +34,16 @@ struct Snap {
     dirty: bool,
 }
 
-pub struct Doc {
-    pub lines: Vec<String>,
-    pub path: Option<PathBuf>,
-    pub dirty: bool,
-    pub cursor: Pos,
-    pub anchor: Option<Pos>,
-    pub want_col: Option<usize>,
-    pub crlf: bool,
-    pub trailing_newline: bool,
-    pub first_changed: usize,
+pub(crate) struct Doc {
+    pub(crate) lines: Vec<String>,
+    pub(crate) path: Option<PathBuf>,
+    pub(crate) dirty: bool,
+    pub(crate) cursor: Pos,
+    pub(crate) anchor: Option<Pos>,
+    pub(crate) want_col: Option<usize>,
+    crlf: bool,
+    trailing_newline: bool,
+    pub(crate) first_changed: usize,
     undo: VecDeque<Snap>,
     redo: Vec<Snap>,
     last_kind: EditKind,
@@ -55,7 +55,7 @@ fn is_word(c: char) -> bool {
 }
 
 impl Doc {
-    pub fn empty() -> Doc {
+    pub(crate) fn empty() -> Doc {
         Doc {
             lines: vec![String::new()],
             path: None,
@@ -74,16 +74,16 @@ impl Doc {
     }
 
 
-    pub fn needs_save(&self, on_disk: bool) -> bool {
+    pub(crate) fn needs_save(&self, on_disk: bool) -> bool {
         let empty = self.lines.len() == 1 && self.lines[0].is_empty();
         self.dirty && !(empty && !on_disk)
     }
 
-    pub fn file_name(&self) -> Option<String> {
+    pub(crate) fn file_name(&self) -> Option<String> {
         self.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned())
     }
 
-    pub fn from_text(text: &str) -> Doc {
+    pub(crate) fn from_text(text: &str) -> Doc {
         let mut doc = Doc::empty();
         doc.crlf = text.contains("\r\n");
         doc.trailing_newline = text.is_empty() || text.ends_with('\n');
@@ -99,7 +99,7 @@ impl Doc {
         doc
     }
 
-    pub fn to_text(&self) -> String {
+    pub(crate) fn to_text(&self) -> String {
         let nl = if self.crlf { "\r\n" } else { "\n" };
         let mut out = self.lines.join(nl);
         if self.trailing_newline && !(self.lines.len() == 1 && self.lines[0].is_empty()) {
@@ -108,7 +108,7 @@ impl Doc {
         out
     }
 
-    pub fn mark_saved(&mut self) {
+    pub(crate) fn mark_saved(&mut self) {
         self.dirty = false;
         for s in self.undo.iter_mut().chain(self.redo.iter_mut()) {
             s.dirty = true;
@@ -116,16 +116,16 @@ impl Doc {
         self.break_group();
     }
 
-    pub fn line_len(&self, line: usize) -> usize {
+    pub(crate) fn line_len(&self, line: usize) -> usize {
         self.lines.get(line).map_or(0, |l| char_len(l))
     }
 
-    pub fn clamp(&self, p: Pos) -> Pos {
+    pub(crate) fn clamp(&self, p: Pos) -> Pos {
         let line = p.line.min(self.lines.len() - 1);
         Pos { line, col: p.col.min(self.line_len(line)) }
     }
 
-    pub fn selection(&self) -> Option<(Pos, Pos)> {
+    pub(crate) fn selection(&self) -> Option<(Pos, Pos)> {
         let a = self.anchor?;
         if a == self.cursor {
             return None;
@@ -133,7 +133,7 @@ impl Doc {
         Some(if a < self.cursor { (a, self.cursor) } else { (self.cursor, a) })
     }
 
-    pub fn text_between(&self, a: Pos, b: Pos) -> String {
+    fn text_between(&self, a: Pos, b: Pos) -> String {
         if a.line == b.line {
             let l = &self.lines[a.line];
             return l[byte_at(l, a.col)..byte_at(l, b.col)].to_string();
@@ -150,18 +150,18 @@ impl Doc {
         out
     }
 
-    pub fn selected_text(&self) -> Option<String> {
+    pub(crate) fn selected_text(&self) -> Option<String> {
         self.selection().map(|(a, b)| self.text_between(a, b))
     }
 
-    pub fn select_all(&mut self) {
+    pub(crate) fn select_all(&mut self) {
         self.anchor = Some(Pos::new(0, 0));
         let last = self.lines.len() - 1;
         self.cursor = Pos::new(last, self.line_len(last));
         self.break_group();
     }
 
-    pub fn prepare_move(&mut self, extend: bool) {
+    fn prepare_move(&mut self, extend: bool) {
         if extend {
             if self.anchor.is_none() {
                 self.anchor = Some(self.cursor);
@@ -172,7 +172,7 @@ impl Doc {
         self.break_group();
     }
 
-    pub fn word_at(&self, p: Pos) -> (Pos, Pos) {
+    pub(crate) fn word_at(&self, p: Pos) -> (Pos, Pos) {
         let chars: Vec<char> = self.lines[p.line].chars().collect();
         if chars.is_empty() {
             return (p, p);
@@ -195,7 +195,7 @@ impl Doc {
         Snap { lines: self.lines.clone(), cursor: self.cursor, anchor: self.anchor, dirty: self.dirty }
     }
 
-    pub fn break_group(&mut self) {
+    pub(crate) fn break_group(&mut self) {
         self.last_kind = EditKind::None;
     }
 
@@ -229,7 +229,7 @@ impl Doc {
         self.break_group();
     }
 
-    pub fn undo(&mut self) -> bool {
+    pub(crate) fn undo(&mut self) -> bool {
         let Some(s) = self.undo.pop_back() else { return false };
         let now = self.snap();
         self.redo.push(now);
@@ -237,7 +237,7 @@ impl Doc {
         true
     }
 
-    pub fn redo(&mut self) -> bool {
+    pub(crate) fn redo(&mut self) -> bool {
         let Some(s) = self.redo.pop() else { return false };
         let now = self.snap();
         self.undo.push_back(now);
@@ -290,7 +290,7 @@ impl Doc {
         self.cursor = Pos::new(row, col);
     }
 
-    pub fn insert(&mut self, text: &str) {
+    pub(crate) fn insert(&mut self, text: &str) {
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
         let kind = if text.chars().count() == 1 && text != "\n" && self.selection().is_none() { EditKind::Insert } else { EditKind::Other };
         self.begin(kind);
@@ -298,13 +298,13 @@ impl Doc {
         self.insert_raw(&text);
     }
 
-    pub fn newline(&mut self) {
+    pub(crate) fn newline(&mut self) {
         self.begin(EditKind::Other);
         self.delete_selection_raw();
         self.insert_raw("\n");
     }
 
-    pub fn delete_selection(&mut self) -> bool {
+    pub(crate) fn delete_selection(&mut self) -> bool {
         if self.selection().is_none() {
             return false;
         }
@@ -312,7 +312,7 @@ impl Doc {
         self.delete_selection_raw()
     }
 
-    pub fn backspace(&mut self, word: bool) {
+    pub(crate) fn backspace(&mut self, word: bool) {
         if self.selection().is_some() {
             self.delete_selection();
             return;
@@ -340,7 +340,7 @@ impl Doc {
         self.remove_range(from, c);
     }
 
-    pub fn delete_forward(&mut self, word: bool) {
+    pub(crate) fn delete_forward(&mut self, word: bool) {
         if self.selection().is_some() {
             self.delete_selection();
             return;
@@ -362,7 +362,7 @@ impl Doc {
         self.remove_range(c, to);
     }
 
-    pub fn indent_lines(&mut self, out: bool) {
+    pub(crate) fn indent_lines(&mut self, out: bool) {
         let (a, b) = self.selection().unwrap_or((self.cursor, self.cursor));
         let last = if b.col == 0 && b.line > a.line { b.line - 1 } else { b.line };
         self.begin(EditKind::Other);
@@ -385,7 +385,7 @@ impl Doc {
         }
     }
 
-    pub fn set_lines(&mut self, changed: Vec<(usize, String)>) {
+    pub(crate) fn set_lines(&mut self, changed: Vec<(usize, String)>) {
         let Some(&(first, _)) = changed.first() else { return };
         self.begin(EditKind::Other);
         self.mark_changed(first);
@@ -396,13 +396,13 @@ impl Doc {
         self.cursor = self.clamp(self.cursor);
     }
 
-    pub fn replace_range(&mut self, a: Pos, b: Pos, with: &str) {
+    pub(crate) fn replace_range(&mut self, a: Pos, b: Pos, with: &str) {
         self.begin(EditKind::Other);
         self.remove_range(a, b);
         self.insert_raw(with);
     }
 
-    pub fn left_of(&self, p: Pos) -> Pos {
+    pub(crate) fn left_of(&self, p: Pos) -> Pos {
         if p.col > 0 {
             Pos::new(p.line, prev_boundary(&self.lines[p.line], p.col))
         } else if p.line > 0 {
@@ -412,7 +412,7 @@ impl Doc {
         }
     }
 
-    pub fn right_of(&self, p: Pos) -> Pos {
+    pub(crate) fn right_of(&self, p: Pos) -> Pos {
         if p.col < self.line_len(p.line) {
             Pos::new(p.line, next_boundary(&self.lines[p.line], p.col))
         } else if p.line + 1 < self.lines.len() {
@@ -422,7 +422,7 @@ impl Doc {
         }
     }
 
-    pub fn word_left_of(&self, p: Pos) -> Pos {
+    pub(crate) fn word_left_of(&self, p: Pos) -> Pos {
         if p.col == 0 {
             return self.left_of(p);
         }
@@ -443,7 +443,7 @@ impl Doc {
         Pos::new(p.line, snap(&self.lines[p.line], i, false))
     }
 
-    pub fn word_right_of(&self, p: Pos) -> Pos {
+    pub(crate) fn word_right_of(&self, p: Pos) -> Pos {
         let chars: Vec<char> = self.lines[p.line].chars().collect();
         if p.col >= chars.len() {
             return self.right_of(p);
@@ -464,13 +464,13 @@ impl Doc {
         Pos::new(p.line, snap(&self.lines[p.line], i, true))
     }
 
-    pub fn move_to(&mut self, p: Pos, extend: bool) {
+    pub(crate) fn move_to(&mut self, p: Pos, extend: bool) {
         self.prepare_move(extend);
         self.cursor = self.clamp(p);
         self.want_col = None;
     }
 
-    pub fn move_vert(&mut self, delta: isize, extend: bool) {
+    pub(crate) fn move_vert(&mut self, delta: isize, extend: bool) {
         self.prepare_move(extend);
         let want = self.want_col.unwrap_or_else(|| display_col(&self.lines[self.cursor.line], self.cursor.col));
         let target = self.cursor.line as isize + delta;
@@ -486,14 +486,14 @@ impl Doc {
         self.want_col = Some(want);
     }
 
-    pub fn home(&mut self, extend: bool) {
+    pub(crate) fn home(&mut self, extend: bool) {
         let line = &self.lines[self.cursor.line];
         let first = line.chars().take_while(|c| c.is_whitespace()).count();
         let col = if self.cursor.col == first { 0 } else { first };
         self.move_to(Pos::new(self.cursor.line, col), extend);
     }
 
-    pub fn end(&mut self, extend: bool) {
+    pub(crate) fn end(&mut self, extend: bool) {
         let l = self.cursor.line;
         self.move_to(Pos::new(l, self.line_len(l)), extend);
     }

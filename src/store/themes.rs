@@ -49,7 +49,7 @@ pub(crate) fn from_text(text: &str) -> Option<Theme> {
     (!t.name.is_empty()).then_some(t)
 }
 
-pub(crate) fn themes_dir() -> Option<PathBuf> {
+fn themes_dir() -> Option<PathBuf> {
     crate::store::paths::config_dir().map(|d| d.join("themes"))
 }
 

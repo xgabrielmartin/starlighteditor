@@ -8,7 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let src = "themes/iterm2_color_schemes.txt";
     println!("cargo:rerun-if-changed={src}");
     let text = fs::read_to_string(src)?;
-    let mut out = String::from("pub static BUILT_IN: &[ThemeData] = &[\n");
+    let mut out = String::from("pub(crate) static BUILT_IN: &[ThemeData] = &[\n");
     let mut name: Option<String> = None;
     let mut ansi = [None::<u32>; 16];
     let (mut bg, mut fg, mut sel_bg, mut cursor) = (None, None, None, None);

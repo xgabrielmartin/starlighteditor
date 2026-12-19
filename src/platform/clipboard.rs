@@ -27,7 +27,7 @@ const COPY: &[&[&str]] = &[&["wl-copy"], &["xclip", "-selection", "clipboard"], 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 const PASTE: &[&[&str]] = &[&["wl-paste", "--no-newline"], &["xclip", "-selection", "clipboard", "-o"], &["xsel", "--clipboard", "--output"]];
 
-pub fn copy(text: &str) {
+pub(crate) fn copy(text: &str) {
     if with_board(|b| b.set_text(text.to_string()).ok()).is_some() {
         return;
     }
@@ -47,7 +47,7 @@ pub fn copy(text: &str) {
     let _ = out.flush();
 }
 
-pub fn paste() -> Option<String> {
+pub(crate) fn paste() -> Option<String> {
     if let Some(t) = with_board(|b| b.get_text().ok()) {
         return Some(t);
     }

@@ -78,7 +78,7 @@ fn entry_color(e: &Entry, p: &Colors) -> u32 {
     }
 }
 
-pub fn draw(buf: &mut Buffer, app: &mut App, p: &Colors) -> Option<(u16, u16)> {
+pub(super) fn draw(buf: &mut Buffer, app: &mut App, p: &Colors) -> Option<(u16, u16)> {
     let area = app.layout.area;
     let r = centered(area, area.width.saturating_sub(6).max(40), area.height.saturating_sub(3).max(12));
     frame_box(buf, r, p);

@@ -7,30 +7,30 @@ use crate::i18n::t;
 use crate::domain::theme::{self, parse_hex, Theme, CATEGORIES};
 
 #[derive(Default)]
-pub struct Picker {
-    pub filter: Input,
-    pub list: Vec<usize>,
-    pub selected: usize,
-    pub offset: usize,
-    pub height: usize,
-    pub original: Option<Theme>,
+pub(crate) struct Picker {
+    pub(crate) filter: Input,
+    pub(crate) list: Vec<usize>,
+    pub(crate) selected: usize,
+    pub(crate) offset: usize,
+    pub(crate) height: usize,
+    pub(crate) original: Option<Theme>,
 }
 
 #[derive(Default)]
-pub struct ThemeEditor {
-    pub original: Option<Theme>,
-    pub row: usize,
-    pub hex: Option<Input>,
-    pub naming: Option<Input>,
+pub(crate) struct ThemeEditor {
+    pub(crate) original: Option<Theme>,
+    pub(crate) row: usize,
+    pub(crate) hex: Option<Input>,
+    pub(crate) naming: Option<Input>,
 }
 
-pub fn editor_rows() -> Vec<&'static str> {
+pub(crate) fn editor_rows() -> Vec<&'static str> {
     let mut v = vec!["Background", "Text", "Selection"];
     v.extend(CATEGORIES.iter().skip(1));
     v
 }
 
-pub fn row_color(t: &Theme, row: usize) -> u32 {
+pub(crate) fn row_color(t: &Theme, row: usize) -> u32 {
     match row {
         0 => t.bg,
         1 => t.fg,
@@ -49,12 +49,12 @@ fn set_row(t: &mut Theme, row: usize, c: u32) {
 }
 
 impl App {
-    pub fn set_theme(&mut self, t: Theme) {
+    pub(crate) fn set_theme(&mut self, t: Theme) {
         self.theme = t;
         self.refresh_colors();
     }
 
-    pub fn refresh_colors(&mut self) {
+    pub(crate) fn refresh_colors(&mut self) {
         self.colors = self.theme.colors();
         if self.see_through() {
             self.colors.bg = theme::TERMINAL_BG;
@@ -62,7 +62,7 @@ impl App {
         self.layer_key = None;
     }
 
-    pub fn see_through(&self) -> bool {
+    pub(crate) fn see_through(&self) -> bool {
         self.transparent
     }
 
@@ -70,7 +70,7 @@ impl App {
         self.themes = themes::all();
     }
 
-    pub fn open_picker(&mut self) {
+    pub(crate) fn open_picker(&mut self) {
         self.reload_themes();
         let current = self.themes.iter().position(|t| t.name == self.theme.name).unwrap_or(0);
         self.picker = Picker {
@@ -93,7 +93,7 @@ impl App {
         self.picker_select(at);
     }
 
-    pub fn picker_select(&mut self, row: usize) {
+    fn picker_select(&mut self, row: usize) {
         let p = &mut self.picker;
         if p.list.is_empty() {
             return;
@@ -109,7 +109,7 @@ impl App {
         self.set_theme(t);
     }
 
-    pub fn picker_scroll(&mut self, by: isize) {
+    pub(crate) fn picker_scroll(&mut self, by: isize) {
         let p = &mut self.picker;
         let max = p.list.len().saturating_sub(p.height);
         p.offset = (p.offset as isize + by).clamp(0, max as isize) as usize;
@@ -126,7 +126,7 @@ impl App {
         }
     }
 
-    pub fn picker_key(&mut self, k: KeyEvent) {
+    pub(crate) fn picker_key(&mut self, k: KeyEvent) {
         let sel = self.picker.selected;
         let h = self.picker.height.max(1);
         match k.code {
@@ -146,7 +146,7 @@ impl App {
         }
     }
 
-    pub fn picker_click(&mut self, target: Option<Target>, double: bool) {
+    pub(crate) fn picker_click(&mut self, target: Option<Target>, double: bool) {
         match target {
             Some(Target::ThemeRow(i)) => {
                 self.picker_select(i);
@@ -160,7 +160,7 @@ impl App {
         }
     }
 
-    pub fn open_editor(&mut self) {
+    pub(crate) fn open_editor(&mut self) {
         self.editor = ThemeEditor { original: Some(self.theme.clone()), row: 0, hex: None, naming: None };
         self.mode = Mode::ThemeEditor;
     }
@@ -257,7 +257,7 @@ impl App {
         }
     }
 
-    pub fn editor_key(&mut self, k: KeyEvent) {
+    pub(crate) fn editor_key(&mut self, k: KeyEvent) {
         if let Some(mut i) = self.editor.naming.take() {
             match k.code {
                 KeyCode::Esc => {}
@@ -302,7 +302,7 @@ impl App {
         }
     }
 
-    pub fn editor_click(&mut self, target: Option<Target>) {
+    pub(crate) fn editor_click(&mut self, target: Option<Target>) {
         if self.editor.naming.is_some() && target != Some(Target::EditorName) && target != Some(Target::EditorSaveNew) {
             self.editor.naming = None;
         }
@@ -330,7 +330,7 @@ impl App {
         }
     }
 
-    pub fn rename_theme(&mut self, name: &str) {
+    pub(crate) fn rename_theme(&mut self, name: &str) {
         if !self.theme.custom || name == self.theme.name {
             return;
         }
@@ -352,7 +352,7 @@ impl App {
         }
     }
 
-    pub fn delete_theme(&mut self) {
+    pub(crate) fn delete_theme(&mut self) {
         self.mode = Mode::Edit;
         if !self.theme.custom {
             return;

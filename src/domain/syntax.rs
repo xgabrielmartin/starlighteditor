@@ -11,9 +11,9 @@ const WINDOW_LEAD: usize = 300;
 
 const LONG_LINE: usize = 4000;
 
-pub type Span = (usize, usize, u32);
+type Span = (usize, usize, u32);
 
-pub struct Highlight {
+pub(crate) struct Highlight {
     set: SyntaxSet,
     theme: Theme,
     syntax: usize,
@@ -24,7 +24,7 @@ pub struct Highlight {
 }
 
 impl Highlight {
-    pub fn new() -> Highlight {
+    pub(crate) fn new() -> Highlight {
         let set = two_face::syntax::extra_newlines();
         let theme = category_theme();
         let syntax = index_of(&set, set.find_syntax_plain_text());
@@ -33,11 +33,11 @@ impl Highlight {
         h
     }
 
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         self.label.unwrap_or(&self.set.syntaxes()[self.syntax].name)
     }
 
-    pub fn detect(&mut self, path: Option<&Path>, first_line: &str) {
+    pub(crate) fn detect(&mut self, path: Option<&Path>, first_line: &str) {
         let by_path = path.and_then(|p| {
             let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -52,7 +52,7 @@ impl Highlight {
         self.reset();
     }
 
-    pub fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         let syn = &self.set.syntaxes()[self.syntax];
         let hl = Highlighter::new(&self.theme);
         self.states = vec![(ParseState::new(syn), HighlightState::new(&hl, ScopeStack::new()))];
@@ -60,7 +60,7 @@ impl Highlight {
         self.window = None;
     }
 
-    pub fn invalidate(&mut self, line: usize) {
+    pub(crate) fn invalidate(&mut self, line: usize) {
         self.spans.truncate(line);
         self.states.truncate(line + 1);
         if self.window.as_ref().is_some_and(|(start, w)| line < start + w.len()) {
@@ -68,7 +68,7 @@ impl Highlight {
         }
     }
 
-    pub fn spans_for(&self, line: usize) -> &[Span] {
+    pub(crate) fn spans_for(&self, line: usize) -> &[Span] {
         if let Some(v) = self.spans.get(line) {
             return v;
         }
@@ -78,7 +78,7 @@ impl Highlight {
         }
     }
 
-    pub fn ensure(&mut self, lines: &[String], top: usize, bottom: usize) -> bool {
+    pub(crate) fn ensure(&mut self, lines: &[String], top: usize, bottom: usize) -> bool {
         let bottom = bottom.min(lines.len().saturating_sub(1));
         let started = Instant::now();
         let hl = Highlighter::new(&self.theme);

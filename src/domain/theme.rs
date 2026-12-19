@@ -1,23 +1,23 @@
 use crate::domain::background::mix;
 
-pub const TERMINAL_BG: u32 = 0x0100_0000;
+pub(crate) const TERMINAL_BG: u32 = 0x0100_0000;
 
-pub struct ThemeData {
-    pub name: &'static str,
-    pub bg: u32,
-    pub fg: u32,
-    pub sel_bg: Option<u32>,
-    pub cursor: Option<u32>,
-    pub ansi: [u32; 16],
+pub(crate) struct ThemeData {
+    pub(crate) name: &'static str,
+    pub(crate) bg: u32,
+    pub(crate) fg: u32,
+    pub(crate) sel_bg: Option<u32>,
+    pub(crate) cursor: Option<u32>,
+    pub(crate) ansi: [u32; 16],
 }
 
 include!(concat!(env!("OUT_DIR"), "/themes_data.rs"));
 
-pub const CATEGORIES: [&str; 11] = ["Text", "Keywords", "Commands", "Types", "Attributes", "Variables", "Values", "Numbers", "Strings", "Characters", "Comments"];
-pub const TEXT: usize = 0;
-pub const COMMENTS: usize = 10;
+pub(crate) const CATEGORIES: [&str; 11] = ["Text", "Keywords", "Commands", "Types", "Attributes", "Variables", "Values", "Numbers", "Strings", "Characters", "Comments"];
+const TEXT: usize = 0;
+const COMMENTS: usize = 10;
 
-pub const SCOPES: [&str; 11] = [
+pub(crate) const SCOPES: [&str; 11] = [
     "",
     "keyword - keyword.operator, storage.modifier, storage.type.function, storage.type.struct, storage.type.enum, storage.type.impl, storage.type.trait, storage.type.class, storage.type.module, keyword.control, markup.heading",
     "entity.name.function, support.function, variable.function, meta.function-call entity.name, entity.name.tag, support.macro, entity.name.macro",
@@ -34,55 +34,55 @@ pub const SCOPES: [&str; 11] = [
 const FROM_ANSI: [usize; 11] = [7, 5, 4, 3, 6, 1, 13, 9, 2, 14, 8];
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Theme {
-    pub name: String,
-    pub custom: bool,
-    pub bg: u32,
-    pub fg: u32,
-    pub sel_bg: Option<u32>,
-    pub cursor: Option<u32>,
-    pub ansi: [u32; 16],
-    pub syntax: [Option<u32>; 11],
+pub(crate) struct Theme {
+    pub(crate) name: String,
+    pub(crate) custom: bool,
+    pub(crate) bg: u32,
+    pub(crate) fg: u32,
+    pub(crate) sel_bg: Option<u32>,
+    pub(crate) cursor: Option<u32>,
+    pub(crate) ansi: [u32; 16],
+    pub(crate) syntax: [Option<u32>; 11],
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Colors {
-    pub bg: u32,
-    pub fg: u32,
-    pub panel: u32,
-    pub raised: u32,
-    pub frame: u32,
-    pub dim: u32,
-    pub line_no: u32,
-    pub accent: u32,
-    pub accent_fg: u32,
-    pub accent_hi: u32,
-    pub sel: u32,
-    pub found: u32,
-    pub list_sel: u32,
-    pub sel_fg: u32,
-    pub folder: u32,
-    pub link: u32,
-    pub exec: u32,
-    pub syntax: [u32; 11],
+pub(crate) struct Colors {
+    pub(crate) bg: u32,
+    pub(crate) fg: u32,
+    pub(crate) panel: u32,
+    pub(crate) raised: u32,
+    pub(crate) frame: u32,
+    pub(crate) dim: u32,
+    pub(crate) line_no: u32,
+    pub(crate) accent: u32,
+    pub(crate) accent_fg: u32,
+    pub(crate) accent_hi: u32,
+    pub(crate) sel: u32,
+    pub(crate) found: u32,
+    pub(crate) list_sel: u32,
+    pub(crate) sel_fg: u32,
+    pub(crate) folder: u32,
+    pub(crate) link: u32,
+    pub(crate) exec: u32,
+    pub(crate) syntax: [u32; 11],
 }
 
 fn channels(c: u32) -> [f32; 3] {
     [((c >> 16) & 0xff) as f32 / 255.0, ((c >> 8) & 0xff) as f32 / 255.0, (c & 0xff) as f32 / 255.0]
 }
 
-pub fn luminance(c: u32) -> f32 {
+fn luminance(c: u32) -> f32 {
     let lin = |v: f32| if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
     let [r, g, b] = channels(c);
     0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
 
-pub fn contrast(a: u32, b: u32) -> f32 {
+fn contrast(a: u32, b: u32) -> f32 {
     let (x, y) = (luminance(a), luminance(b));
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }
 
-pub fn lifted(c: u32, ground: u32, min: f32) -> u32 {
+fn lifted(c: u32, ground: u32, min: f32) -> u32 {
     let push = |towards: u32| {
         let mut out = c;
         for _ in 0..30 {
@@ -106,7 +106,7 @@ pub fn lifted(c: u32, ground: u32, min: f32) -> u32 {
     }
 }
 
-pub fn readable_on(bg: u32) -> u32 {
+fn readable_on(bg: u32) -> u32 {
     if contrast(0xffffff, bg) >= contrast(0x101010, bg) {
         0xffffff
     } else {
@@ -115,11 +115,11 @@ pub fn readable_on(bg: u32) -> u32 {
 }
 
 impl Theme {
-    pub fn from_data(d: &ThemeData) -> Theme {
+    pub(crate) fn from_data(d: &ThemeData) -> Theme {
         Theme { name: d.name.to_string(), custom: false, bg: d.bg, fg: d.fg, sel_bg: d.sel_bg, cursor: d.cursor, ansi: d.ansi, syntax: [None; 11] }
     }
 
-    pub fn default_theme() -> Theme {
+    pub(crate) fn default_theme() -> Theme {
         Theme {
             name: "Starlight".into(),
             custom: false,
@@ -135,7 +135,7 @@ impl Theme {
         }
     }
 
-    pub fn cursor_color(&self) -> Option<u32> {
+    pub(crate) fn cursor_color(&self) -> Option<u32> {
         if self.name == "Starlight" && !self.custom {
             self.cursor
         } else {
@@ -143,7 +143,7 @@ impl Theme {
         }
     }
 
-    pub fn palette_color(&self, cat: usize) -> u32 {
+    fn palette_color(&self, cat: usize) -> u32 {
         if cat == TEXT {
             return self.fg;
         }
@@ -155,11 +155,11 @@ impl Theme {
         }
     }
 
-    pub fn syntax_color(&self, cat: usize) -> u32 {
+    pub(crate) fn syntax_color(&self, cat: usize) -> u32 {
         self.syntax[cat].unwrap_or_else(|| self.palette_color(cat))
     }
 
-    pub fn selection(&self) -> u32 {
+    pub(crate) fn selection(&self) -> u32 {
         if let (true, Some(s)) = (self.custom, self.sel_bg) {
             return s;
         }
@@ -178,7 +178,7 @@ impl Theme {
         lifted(base, panel, 1.7)
     }
 
-    pub fn colors(&self) -> Colors {
+    pub(crate) fn colors(&self) -> Colors {
         let (bg, fg) = (self.bg, self.fg);
         let accent = lifted(self.ansi[4], mix(bg, fg, 0.07), 2.2);
         Colors {
@@ -207,7 +207,7 @@ impl Theme {
     }
 }
 
-pub fn parse_hex(s: &str) -> Option<u32> {
+pub(crate) fn parse_hex(s: &str) -> Option<u32> {
     let s = s.trim().trim_start_matches('#');
     let s = if s.len() == 3 { s.chars().flat_map(|c| [c, c]).collect::<String>() } else { s.to_string() };
     (s.len() == 6).then(|| u32::from_str_radix(&s, 16).ok()).flatten()

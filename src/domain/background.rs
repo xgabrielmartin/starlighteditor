@@ -1,15 +1,15 @@
 use std::f32::consts::TAU;
 use std::time::Duration;
 
-pub const FRAME: Duration = Duration::from_micros(1_000_000 / 24);
+pub(crate) const FRAME: Duration = Duration::from_micros(1_000_000 / 24);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Off,
     Galaxy(u8),
 }
 
-pub const SKIES: [&[u8]; 7] = [
+const SKIES: [&[u8]; 7] = [
     include_bytes!("../galaxy_bg.bin"),
     include_bytes!("../skies/starlight2.bin"),
     include_bytes!("../skies/starlight3.bin"),
@@ -22,27 +22,27 @@ const GREEN_ONLY: [bool; 7] = [false, false, false, false, false, true, false];
 const STARS_ONLY: [bool; 7] = [false, false, true, false, false, false, false];
 const REMOVED: [&str; 3] = ["galaxy2", "galaxy3", "galaxy4"];
 const SKY_NAMES: [&str; 7] = ["starlight1", "starlight2", "starlight3", "starlight4", "starlight5", "starlight6", "starlight7"];
-pub const OLD_SKY_NAMES: [&str; 7] = ["galaxy", "galaxy5", "galaxy6", "galaxy7", "galaxy8", "galaxy9", "galaxy10"];
-pub const SKY_LABELS: [&str; 7] = ["Starlight 1", "Starlight 2", "Starlight 3", "Starlight 4", "Starlight 5", "Starlight 6", "Starlight 7"];
-pub const KINDS_COUNT: usize = 1 + SKIES.len();
+pub(crate) const OLD_SKY_NAMES: [&str; 7] = ["galaxy", "galaxy5", "galaxy6", "galaxy7", "galaxy8", "galaxy9", "galaxy10"];
+pub(crate) const SKY_LABELS: [&str; 7] = ["Starlight 1", "Starlight 2", "Starlight 3", "Starlight 4", "Starlight 5", "Starlight 6", "Starlight 7"];
+pub(crate) const KINDS_COUNT: usize = 1 + SKIES.len();
 
 impl Kind {
-    pub fn all() -> impl Iterator<Item = Kind> {
+    pub(crate) fn all() -> impl Iterator<Item = Kind> {
         [Kind::Off].into_iter().chain((0..SKIES.len() as u8).map(Kind::Galaxy))
     }
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Kind::Off => "off",
             Kind::Galaxy(n) => SKY_LABELS[n as usize],
         }
     }
-    pub fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Kind::Off => "off",
             Kind::Galaxy(n) => SKY_NAMES[n as usize],
         }
     }
-    pub fn parse(s: &str) -> Option<Kind> {
+    pub(crate) fn parse(s: &str) -> Option<Kind> {
         match s {
             "off" => Some(Kind::Off),
             _ if REMOVED.contains(&s) => Some(Kind::Galaxy(0)),
@@ -54,13 +54,13 @@ impl Kind {
                 .map(|i| Kind::Galaxy((i % SKY_NAMES.len()) as u8)),
         }
     }
-    pub fn next(self) -> Kind {
+    pub(crate) fn next(self) -> Kind {
         match self {
             Kind::Off => Kind::Galaxy(0),
             Kind::Galaxy(n) => Kind::Galaxy((n + 1) % SKIES.len() as u8),
         }
     }
-    pub fn index(self) -> usize {
+    pub(crate) fn index(self) -> usize {
         match self {
             Kind::Off => 0,
             Kind::Galaxy(n) => 1 + n as usize,
@@ -68,26 +68,26 @@ impl Kind {
     }
 }
 
-pub const LEVELS: u8 = 10;
+pub(crate) const LEVELS: u8 = 10;
 const STRENGTH: [f32; 10] = [0.05, 0.09, 0.14, 0.20, 0.27, 0.35, 0.45, 0.57, 0.75, 1.0];
 const SPEED: [f32; 10] = [0.10, 0.20, 0.35, 0.50, 0.70, 1.0, 1.3, 1.7, 2.2, 3.0];
 
-pub fn strength(level: u8) -> f32 {
+fn strength(level: u8) -> f32 {
     STRENGTH[(level.clamp(1, LEVELS) - 1) as usize]
 }
 
-pub fn speed(level: u8) -> f32 {
+pub(crate) fn speed(level: u8) -> f32 {
     SPEED[(level.clamp(1, LEVELS) - 1) as usize]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Cell {
-    pub ch: char,
-    pub fg: u32,
-    pub bg: u32,
+pub(crate) struct Cell {
+    pub(crate) ch: char,
+    pub(crate) fg: u32,
+    pub(crate) bg: u32,
 }
 
-pub fn mix(a: u32, b: u32, t: f32) -> u32 {
+pub(crate) fn mix(a: u32, b: u32, t: f32) -> u32 {
     let t = t.clamp(0.0, 1.0);
     let ch = |s: u32| {
         let (x, y) = (((a >> s) & 0xff) as f32, ((b >> s) & 0xff) as f32);
@@ -96,15 +96,15 @@ pub fn mix(a: u32, b: u32, t: f32) -> u32 {
     ch(16) | ch(8) | ch(0)
 }
 
-pub fn seed_now() -> u64 {
+fn seed_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0x5eed, |d| d.as_nanos() as u64)
 }
 
-pub struct Backdrop {
-    pub kind: Kind,
-    pub levels: [Levels; KINDS_COUNT],
-    pub transparent: bool,
-    pub stamp: u64,
+pub(crate) struct Backdrop {
+    pub(crate) kind: Kind,
+    pub(crate) levels: [Levels; KINDS_COUNT],
+    pub(crate) transparent: bool,
+    pub(crate) stamp: u64,
     galaxy: Galaxy,
     size: (usize, usize),
 }
@@ -115,27 +115,27 @@ pub(crate) struct Levels {
     pub(crate) speed: u8,
 }
 
-pub const DEFAULT_LEVELS: [Levels; KINDS_COUNT] = {
+pub(crate) const DEFAULT_LEVELS: [Levels; KINDS_COUNT] = {
     let mut v = [Levels { intensity: 10, speed: 3 }; KINDS_COUNT];
     v[0] = Levels { intensity: 4, speed: 5 };
     v
 };
 
 impl Backdrop {
-    pub fn intensity(&self) -> u8 {
+    pub(crate) fn intensity(&self) -> u8 {
         self.levels[self.kind.index()].intensity
     }
-    pub fn speed(&self) -> u8 {
+    pub(crate) fn speed(&self) -> u8 {
         self.levels[self.kind.index()].speed
     }
-    pub fn set_intensity(&mut self, v: u8) {
+    pub(crate) fn set_intensity(&mut self, v: u8) {
         self.levels[self.kind.index()].intensity = v.clamp(1, LEVELS);
     }
-    pub fn set_speed(&mut self, v: u8) {
+    pub(crate) fn set_speed(&mut self, v: u8) {
         self.levels[self.kind.index()].speed = v.clamp(1, LEVELS);
     }
 
-    pub fn new() -> Backdrop {
+    pub(crate) fn new() -> Backdrop {
         let seed = seed_now();
         Backdrop {
             kind: Kind::Galaxy(0),
@@ -147,11 +147,11 @@ impl Backdrop {
         }
     }
 
-    pub fn animating(&self) -> bool {
+    pub(crate) fn animating(&self) -> bool {
         self.kind != Kind::Off
     }
 
-    pub fn resize(&mut self, cols: usize, rows: usize) {
+    pub(crate) fn resize(&mut self, cols: usize, rows: usize) {
         if self.size != (cols, rows) {
             self.size = (cols, rows);
             self.stamp += 1;
@@ -159,7 +159,7 @@ impl Backdrop {
         }
     }
 
-    pub fn advance(&mut self, dt: f32) -> bool {
+    pub(crate) fn advance(&mut self, dt: f32) -> bool {
         let dt = dt.min(0.25) * speed(self.speed());
         let changed = match self.kind {
             Kind::Off => false,
@@ -174,7 +174,7 @@ impl Backdrop {
         changed
     }
 
-    pub fn layer(&mut self, base: u32, dim: f32, out: &mut Vec<Cell>) {
+    pub(crate) fn layer(&mut self, base: u32, dim: f32, out: &mut Vec<Cell>) {
         if let Kind::Galaxy(n) = self.kind {
             self.galaxy.use_sky(n);
             self.galaxy.ensure_field();
