@@ -223,16 +223,6 @@ mod tests {
     }
 
     #[test]
-    fn custom_theme_round_trips() {
-        let mut t = Theme::from_data(&BUILT_IN[5]);
-        t.name = "My Theme".into();
-        t.custom = true;
-        t.syntax[3] = Some(0x123456);
-        let back = crate::store::themes::from_text(&crate::store::themes::to_text(&t)).unwrap();
-        assert_eq!(back, t);
-    }
-
-    #[test]
     fn syntax_colours_are_readable() {
         for d in BUILT_IN.iter().take(200) {
             let t = Theme::from_data(d);

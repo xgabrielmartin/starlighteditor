@@ -464,3 +464,34 @@ mod menu_hint_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+mod layering_tests {
+    fn sources(dir: &str) -> Vec<(String, String)> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(dir);
+        let mut out = Vec::new();
+        for e in std::fs::read_dir(&root).unwrap().flatten() {
+            let p = e.path();
+            if p.extension().is_some_and(|x| x == "rs") {
+                out.push((p.display().to_string(), std::fs::read_to_string(&p).unwrap()));
+            }
+        }
+        assert!(!out.is_empty(), "{dir}");
+        out
+    }
+
+    fn assert_never_uses(dir: &str, forbidden: &[&str]) {
+        for (path, text) in sources(dir) {
+            for f in forbidden {
+                assert!(!text.contains(f), "{path} uses {f}");
+            }
+        }
+    }
+
+    #[test]
+    fn dependencies_point_inward() {
+        assert_never_uses("domain", &["crate::store", "crate::platform", "crate::app", "crate::ui", "crate::term", "crate::i18n", "ratatui", "crossterm"]);
+        assert_never_uses("store", &["crate::platform", "crate::app", "crate::ui", "crate::term", "crate::i18n", "ratatui", "crossterm"]);
+        assert_never_uses("platform", &["crate::store", "crate::app", "crate::ui", "crate::term", "crate::domain", "ratatui"]);
+        assert_never_uses("app", &["crate::ui", "crate::term", "std::fs"]);
+    }
+}

@@ -98,3 +98,18 @@ pub(crate) fn ensure_dir() {
         let _ = std::fs::create_dir_all(dir);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_theme_round_trips() {
+        let mut t = Theme::from_data(&BUILT_IN[5]);
+        t.name = "My Theme".into();
+        t.custom = true;
+        t.syntax[3] = Some(0x123456);
+        let back = from_text(&to_text(&t)).unwrap();
+        assert_eq!(back, t);
+    }
+}
