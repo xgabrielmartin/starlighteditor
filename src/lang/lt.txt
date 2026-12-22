@@ -10,6 +10,7 @@ couldn't open {name}: {e} = nepavyko atverti {name}: {e}
 saved {name} = {name} įrašytas
 couldn't save: {e} = nepavyko įrašyti: {e}
 {name} already exists = {name} jau yra
+{name} changed on disk; save again to overwrite it = {name} pasikeitė diske; įrašykite dar kartą, kad perrašytumėte
 background: {name} = fonas: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensyvumas {v}/10 (fonas išjungtas: F5 jį įjungia)
 intensity {v} = intensyvumas {v}

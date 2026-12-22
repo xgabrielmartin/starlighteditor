@@ -10,6 +10,7 @@ couldn't open {name}: {e} = เปิด {name} ไม่ได้: {e}
 saved {name} = บันทึก {name} แล้ว
 couldn't save: {e} = บันทึกไม่ได้: {e}
 {name} already exists = มี {name} อยู่แล้ว
+{name} changed on disk; save again to overwrite it = {name} บนดิสก์มีการเปลี่ยนแปลง บันทึกอีกครั้งเพื่อเขียนทับ
 background: {name} = พื้นหลัง: {name}
 intensity {v}/10 (background is off: F5 turns it on) = ความเข้ม {v}/10 (พื้นหลังปิดอยู่: กด F5 เพื่อเปิด)
 intensity {v} = ความเข้ม {v}

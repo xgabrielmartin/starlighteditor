@@ -4,6 +4,36 @@ use std::sync::Mutex;
 
 static BOARD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
 
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) const HOLD: &str = "--hold-clipboard";
+#[cfg(all(unix, not(target_os = "macos")))]
+static COPIED: Mutex<Option<String>> = Mutex::new(None);
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) fn hand_over() {
+    use std::os::unix::process::CommandExt;
+    let Some(text) = COPIED.lock().ok().and_then(|mut c| c.take()) else { return };
+    if with_board(|b| b.get_text().ok()).as_deref() != Some(text.as_str()) {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let child = Command::new(exe).arg(HOLD).current_dir("/").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn();
+    if let Some(mut stdin) = child.ok().and_then(|mut c| c.stdin.take()) {
+        let _ = stdin.write_all(text.as_bytes());
+    }
+}
+
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+pub(crate) fn hand_over() {}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) fn hold() -> anyhow::Result<()> {
+    use arboard::SetExtLinux;
+    let text = std::io::read_to_string(std::io::stdin())?;
+    arboard::Clipboard::new()?.set().wait().text(text)?;
+    Ok(())
+}
+
 fn with_board<T>(f: impl FnOnce(&mut arboard::Clipboard) -> Option<T>) -> Option<T> {
     let mut guard = BOARD.lock().ok()?;
     if guard.is_none() {
@@ -29,6 +59,10 @@ const PASTE: &[&[&str]] = &[&["wl-paste", "--no-newline"], &["xclip", "-selectio
 
 pub(crate) fn copy(text: &str) {
     if with_board(|b| b.set_text(text.to_string()).ok()).is_some() {
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if let Ok(mut copied) = COPIED.lock() {
+            *copied = Some(text.to_string());
+        }
         return;
     }
     for cmd in COPY {

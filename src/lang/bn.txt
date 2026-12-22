@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} খোলা যায়নি: {e}
 saved {name} = {name} সংরক্ষিত হয়েছে
 couldn't save: {e} = সংরক্ষণ করা যায়নি: {e}
 {name} already exists = {name} আগে থেকেই আছে
+{name} changed on disk; save again to overwrite it = ডিস্কে {name} বদলে গেছে; ওভাররাইট করতে আবার সেভ করুন
 background: {name} = পটভূমি: {name}
 intensity {v}/10 (background is off: F5 turns it on) = তীব্রতা {v}/10 (পটভূমি বন্ধ: F5 এটি চালু করে)
 intensity {v} = তীব্রতা {v}

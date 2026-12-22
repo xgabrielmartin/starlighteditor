@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} ni mogoče odpreti: {e}
 saved {name} = {name} shranjeno
 couldn't save: {e} = ni mogoče shraniti: {e}
 {name} already exists = {name} že obstaja
+{name} changed on disk; save again to overwrite it = {name} se je na disku spremenila; shranite znova, da jo prepišete
 background: {name} = ozadje: {name}
 intensity {v}/10 (background is off: F5 turns it on) = jakost {v}/10 (ozadje je izklopljeno: F5 ga vklopi)
 intensity {v} = jakost {v}

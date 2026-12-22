@@ -10,6 +10,7 @@ couldn't open {name}: {e} = nie można otworzyć {name}: {e}
 saved {name} = zapisano {name}
 couldn't save: {e} = nie można zapisać: {e}
 {name} already exists = {name} już istnieje
+{name} changed on disk; save again to overwrite it = Plik {name} zmienił się na dysku; zapisz ponownie, aby go nadpisać
 background: {name} = tło: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensywność {v}/10 (tło jest wyłączone: F5 je włącza)
 intensity {v} = intensywność {v}

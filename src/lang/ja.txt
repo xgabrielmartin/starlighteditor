@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} を開けませんでした: {e}
 saved {name} = {name} を保存しました
 couldn't save: {e} = 保存できませんでした: {e}
 {name} already exists = {name} はすでに存在します
+{name} changed on disk; save again to overwrite it = {name} はディスク上で変更されています。上書きするにはもう一度保存してください
 background: {name} = 背景: {name}
 intensity {v}/10 (background is off: F5 turns it on) = 強さ {v}/10 (背景はオフです: F5 でオン)
 intensity {v} = 強さ {v}

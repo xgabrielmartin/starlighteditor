@@ -10,6 +10,7 @@ couldn't open {name}: {e} = није могуће отворити {name}: {e}
 saved {name} = {name} сачувано
 couldn't save: {e} = није могуће сачувати: {e}
 {name} already exists = {name} већ постоји
+{name} changed on disk; save again to overwrite it = {name} је промењен на диску; сачувајте поново да бисте га заменили
 background: {name} = позадина: {name}
 intensity {v}/10 (background is off: F5 turns it on) = интензитет {v}/10 (позадина је искључена: F5 је укључује)
 intensity {v} = интензитет {v}

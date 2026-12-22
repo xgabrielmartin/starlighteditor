@@ -9,6 +9,7 @@ couldn't open {name}: {e}
 saved {name}
 couldn't save: {e}
 {name} already exists
+{name} changed on disk; save again to overwrite it
 background: {name}
 intensity {v}/10 (background is off: F5 turns it on)
 intensity {v}

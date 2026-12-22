@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use crate::domain::text::{byte_at, char_len, col_at_display, display_col, next_boundary, prev_boundary, snap, TAB};
+use crate::domain::text::{byte_at, char_len, col_at_display, display_col, next_boundary, prev_boundary, snap, width_of, TAB};
 const UNDO_LIMIT: usize = 400;
 const GROUP_GAP: Duration = Duration::from_millis(900);
 
@@ -26,26 +26,40 @@ enum EditKind {
     Other,
 }
 
-#[derive(Clone)]
-struct Snap {
-    lines: Vec<String>,
+struct Patch {
+    at: usize,
+    old: Vec<String>,
+    len: usize,
+}
+
+struct Step {
+    patches: Vec<Patch>,
     cursor: Pos,
     anchor: Option<Pos>,
     dirty: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Stamp {
+    pub(crate) modified: Option<SystemTime>,
+    pub(crate) len: u64,
+}
+
 pub(crate) struct Doc {
     pub(crate) lines: Vec<String>,
     pub(crate) path: Option<PathBuf>,
+    pub(crate) on_disk: Option<Stamp>,
     pub(crate) dirty: bool,
     pub(crate) cursor: Pos,
     pub(crate) anchor: Option<Pos>,
     pub(crate) want_col: Option<usize>,
     crlf: bool,
     trailing_newline: bool,
+    bare_newline: bool,
+    widths: Vec<Option<usize>>,
     pub(crate) first_changed: usize,
-    undo: VecDeque<Snap>,
-    redo: Vec<Snap>,
+    undo: VecDeque<Step>,
+    redo: Vec<Step>,
     last_kind: EditKind,
     last_edit: Instant,
 }
@@ -59,12 +73,15 @@ impl Doc {
         Doc {
             lines: vec![String::new()],
             path: None,
+            on_disk: None,
             dirty: false,
             cursor: Pos::default(),
             anchor: None,
             want_col: None,
             crlf: false,
             trailing_newline: true,
+            bare_newline: false,
+            widths: Vec::new(),
             first_changed: 0,
             undo: VecDeque::new(),
             redo: Vec::new(),
@@ -85,7 +102,9 @@ impl Doc {
 
     pub(crate) fn from_text(text: &str) -> Doc {
         let mut doc = Doc::empty();
-        doc.crlf = text.contains("\r\n");
+        let breaks = text.matches('\n').count();
+        doc.crlf = breaks > 0 && text.matches("\r\n").count() == breaks;
+        doc.bare_newline = text == "\n" || text == "\r\n";
         doc.trailing_newline = text.is_empty() || text.ends_with('\n');
         let text = if doc.crlf { text.replace("\r\n", "\n") } else { text.to_string() };
         let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
@@ -102,7 +121,8 @@ impl Doc {
     pub(crate) fn to_text(&self) -> String {
         let nl = if self.crlf { "\r\n" } else { "\n" };
         let mut out = self.lines.join(nl);
-        if self.trailing_newline && !(self.lines.len() == 1 && self.lines[0].is_empty()) {
+        let blank = self.lines.len() == 1 && self.lines[0].is_empty();
+        if self.trailing_newline && (!blank || self.bare_newline) {
             out.push_str(nl);
         }
         out
@@ -191,8 +211,30 @@ impl Doc {
         (Pos::new(p.line, s), Pos::new(p.line, e))
     }
 
-    fn snap(&self) -> Snap {
-        Snap { lines: self.lines.clone(), cursor: self.cursor, anchor: self.anchor, dirty: self.dirty }
+    fn step(&self) -> Step {
+        Step { patches: Vec::new(), cursor: self.cursor, anchor: self.anchor, dirty: self.dirty }
+    }
+
+    fn touch(&mut self, at: usize, before: usize, after: usize) {
+        self.mark_changed(at);
+        if self.widths.len() == self.lines.len() {
+            self.widths.splice(at..at + before, std::iter::repeat_n(None, after));
+        }
+        let Some(step) = self.undo.back_mut() else { return };
+        if let Some(p) = step.patches.last_mut() {
+            if p.at <= at && at + before <= p.at + p.len {
+                p.len = p.len - before + after;
+                return;
+            }
+        }
+        step.patches.push(Patch { at, old: self.lines[at..at + before].to_vec(), len: after });
+    }
+
+    pub(crate) fn widest(&mut self) -> usize {
+        if self.widths.len() != self.lines.len() {
+            self.widths = vec![None; self.lines.len()];
+        }
+        self.widths.iter_mut().zip(&self.lines).map(|(w, l)| *w.get_or_insert_with(|| width_of(l))).max().unwrap_or(0)
     }
 
     pub(crate) fn break_group(&mut self) {
@@ -202,7 +244,7 @@ impl Doc {
     fn begin(&mut self, kind: EditKind) {
         let now = Instant::now();
         if kind != self.last_kind || kind == EditKind::Other || now.duration_since(self.last_edit) > GROUP_GAP {
-            self.undo.push_back(self.snap());
+            self.undo.push_back(self.step());
             if self.undo.len() > UNDO_LIMIT {
                 self.undo.pop_front();
             }
@@ -218,35 +260,41 @@ impl Doc {
         self.first_changed = self.first_changed.min(line);
     }
 
-    fn restore(&mut self, s: Snap) {
-        let first = self.lines.iter().zip(&s.lines).position(|(a, b)| a != b).unwrap_or(self.lines.len().min(s.lines.len()));
-        self.mark_changed(first);
-        self.lines = s.lines;
+    fn restore(&mut self, s: Step) -> Step {
+        let mut back = self.step();
+        for Patch { at, old, len } in s.patches.into_iter().rev() {
+            self.mark_changed(at);
+            if self.widths.len() == self.lines.len() {
+                self.widths.splice(at..at + len, std::iter::repeat_n(None, old.len()));
+            }
+            let restored = old.len();
+            let old = self.lines.splice(at..at + len, old).collect();
+            back.patches.push(Patch { at, old, len: restored });
+        }
         self.cursor = s.cursor;
         self.anchor = s.anchor;
         self.dirty = s.dirty;
         self.want_col = None;
         self.break_group();
+        back
     }
 
     pub(crate) fn undo(&mut self) -> bool {
         let Some(s) = self.undo.pop_back() else { return false };
-        let now = self.snap();
-        self.redo.push(now);
-        self.restore(s);
+        let back = self.restore(s);
+        self.redo.push(back);
         true
     }
 
     pub(crate) fn redo(&mut self) -> bool {
         let Some(s) = self.redo.pop() else { return false };
-        let now = self.snap();
-        self.undo.push_back(now);
-        self.restore(s);
+        let back = self.restore(s);
+        self.undo.push_back(back);
         true
     }
 
     fn remove_range(&mut self, a: Pos, b: Pos) {
-        self.mark_changed(a.line);
+        self.touch(a.line, b.line - a.line + 1, 1);
         let tail = {
             let last = &self.lines[b.line];
             last[byte_at(last, b.col)..].to_string()
@@ -273,7 +321,7 @@ impl Doc {
 
     fn insert_raw(&mut self, text: &str) {
         let at = self.cursor;
-        self.mark_changed(at.line);
+        self.touch(at.line, 1, 1 + text.matches('\n').count());
         let line = &mut self.lines[at.line];
         let split = byte_at(line, at.col);
         let tail = line.split_off(split);
@@ -366,7 +414,7 @@ impl Doc {
         let (a, b) = self.selection().unwrap_or((self.cursor, self.cursor));
         let last = if b.col == 0 && b.line > a.line { b.line - 1 } else { b.line };
         self.begin(EditKind::Other);
-        self.mark_changed(a.line);
+        self.touch(a.line, last + 1 - a.line, last + 1 - a.line);
         let pad = " ".repeat(TAB);
         let mut shift = vec![0isize; self.lines.len()];
         for (i, s) in shift.iter_mut().enumerate().take(last + 1).skip(a.line) {
@@ -386,10 +434,12 @@ impl Doc {
     }
 
     pub(crate) fn set_lines(&mut self, changed: Vec<(usize, String)>) {
-        let Some(&(first, _)) = changed.first() else { return };
+        if changed.is_empty() {
+            return;
+        }
         self.begin(EditKind::Other);
-        self.mark_changed(first);
         for (i, l) in changed {
+            self.touch(i, 1, 1);
             self.lines[i] = l;
         }
         self.anchor = None;
@@ -550,6 +600,70 @@ mod tests {
         assert_eq!(d.lines, vec!["hello world"]);
         d.redo();
         assert_eq!(d.lines, vec!["hello,", "big world"]);
+    }
+
+    #[test]
+    fn undo_and_redo_retrace_every_edit() {
+        let mut d = doc("one\ntwo words\n\tthree\nfour");
+        let mut seed = 7u64;
+        let mut roll = |n: usize| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) as usize % n
+        };
+        let mut seen = vec![d.lines.clone()];
+        for _ in 0..300 {
+            let line = roll(d.lines.len());
+            d.cursor = d.clamp(Pos::new(line, roll(12)));
+            let line = roll(d.lines.len());
+            d.anchor = (roll(3) == 0).then(|| d.clamp(Pos::new(line, roll(12))));
+            d.break_group();
+            match roll(8) {
+                0 => d.newline(),
+                1 => d.backspace(false),
+                2 => d.delete_forward(true),
+                3 => d.indent_lines(false),
+                4 => d.indent_lines(true),
+                5 => d.insert("a\nbb\nccc"),
+                6 => d.set_lines(vec![(0, "x".into()), (d.lines.len() - 1, "y\tz".into())]),
+                _ => {
+                    d.anchor = None;
+                    d.insert("q");
+                    d.insert("r");
+                }
+            }
+            if d.undo.len() == seen.len() {
+                seen.push(d.lines.clone());
+            }
+            let widest = d.lines.iter().map(|l| display_col(l, char_len(l))).max().unwrap();
+            assert_eq!(d.widest(), widest);
+        }
+        for want in seen.iter().rev().skip(1) {
+            assert!(d.undo());
+            assert_eq!(&d.lines, want);
+        }
+        assert!(!d.undo());
+        for want in &seen[1..] {
+            assert!(d.redo());
+            assert_eq!(&d.lines, want);
+        }
+        assert!(!d.redo());
+    }
+
+    #[test]
+    fn undo_keeps_only_the_lines_that_changed() {
+        let mut d = doc(&"line\n".repeat(5000));
+        for _ in 0..50 {
+            d.newline();
+        }
+        let kept: usize = d.undo.iter().flat_map(|s| &s.patches).map(|p| p.old.len()).sum();
+        assert_eq!(kept, 50);
+    }
+
+    #[test]
+    fn line_endings_come_back_as_they_were() {
+        for text in ["", "\n", "\r\n", "a", "a\n", "a\r\nb\r\n", "a\r\nb\nc\r\n", "a\nb\r\nc", "\n\n", "a\r\nb"] {
+            assert_eq!(Doc::from_text(text).to_text(), text, "{text:?}");
+        }
     }
 
     #[test]

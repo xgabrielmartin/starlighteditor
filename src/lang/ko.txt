@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name}을(를) 열 수 없습니다: {e}
 saved {name} = {name} 저장됨
 couldn't save: {e} = 저장할 수 없습니다: {e}
 {name} already exists = {name}이(가) 이미 있습니다
+{name} changed on disk; save again to overwrite it = 디스크에서 {name}이(가) 변경되었습니다. 덮어쓰려면 다시 저장하세요
 background: {name} = 배경: {name}
 intensity {v}/10 (background is off: F5 turns it on) = 강도 {v}/10 (배경이 꺼져 있습니다: F5로 켜기)
 intensity {v} = 강도 {v}

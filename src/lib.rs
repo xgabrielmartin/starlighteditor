@@ -16,6 +16,10 @@ static TEST_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
 use std::path::PathBuf;
 
 pub fn start() -> anyhow::Result<()> {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if std::env::args().nth(1).as_deref() == Some(platform::clipboard::HOLD) {
+        return platform::clipboard::hold();
+    }
     i18n::init(&store::settings_file::language());
     let arg = std::env::args().nth(1);
     match arg.as_deref() {
@@ -30,5 +34,7 @@ pub fn start() -> anyhow::Result<()> {
         _ => {}
     }
     let mut app = app::App::new(arg.map(PathBuf::from));
-    term::run(&mut app)
+    let result = term::run(&mut app);
+    platform::clipboard::hand_over();
+    result
 }

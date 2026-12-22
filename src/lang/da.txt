@@ -10,6 +10,7 @@ couldn't open {name}: {e} = kunne ikke åbne {name}: {e}
 saved {name} = {name} gemt
 couldn't save: {e} = kunne ikke gemme: {e}
 {name} already exists = {name} findes allerede
+{name} changed on disk; save again to overwrite it = {name} er ændret på disken; gem igen for at overskrive
 background: {name} = baggrund: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensitet {v}/10 (baggrunden er slået fra: F5 slår den til)
 intensity {v} = intensitet {v}

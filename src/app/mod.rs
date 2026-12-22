@@ -13,7 +13,7 @@ use ratatui::layout::Rect;
 use crate::domain::background::{self, Backdrop, Kind};
 use crate::domain::buffer::{Doc, Pos};
 use crate::domain::input::Input;
-use crate::domain::text::{self, char_len, col_at_display};
+use crate::domain::text::{self, char_len, col_at_display, Needle};
 use crate::app::browser::{Browser, SortKey};
 use crate::domain::syntax::Highlight;
 use crate::domain::theme::{Colors, Theme};
@@ -488,7 +488,11 @@ impl App {
     }
 
     pub(crate) fn tick(&mut self) -> bool {
-        let mut redraw = self.hl_pending;
+        let mut redraw = false;
+        if self.hl_pending && self.doc.first_changed == usize::MAX {
+            self.hl_pending = self.hl.ensure(&self.doc.lines, self.scroll_y, self.scroll_y + self.layout.edit.height as usize);
+            redraw = !self.hl_pending;
+        }
         let on = self.caret_on();
         if on != self.caret_was_on {
             self.caret_was_on = on;
@@ -615,6 +619,12 @@ impl App {
             self.start_prompt(PromptKind::SaveAs);
             return false;
         }
+        let now = self.doc.path.as_deref().and_then(document::stamp);
+        if now.is_some() && now != self.doc.on_disk {
+            self.doc.on_disk = now;
+            self.say(tf!("{name} changed on disk; save again to overwrite it", name = self.doc_name()));
+            return false;
+        }
         match document::save(&mut self.doc) {
             Ok(()) => {
                 self.say(tf!("saved {name}", name = self.doc_name()));
@@ -660,11 +670,13 @@ impl App {
                     self.mode = Mode::Prompt(PromptKind::SaveAs);
                     return;
                 }
-                self.doc.path = Some(path);
+                let before = (self.doc.path.replace(path), self.doc.on_disk.take());
                 if self.save() {
                     let first = self.doc.lines.first().cloned().unwrap_or_default();
                     self.hl.detect(self.doc.path.as_deref(), &first);
                     self.doc.first_changed = usize::MAX;
+                } else {
+                    (self.doc.path, self.doc.on_disk) = before;
                 }
             }
         }
@@ -1207,9 +1219,10 @@ impl App {
             return;
         }
         let with = &self.replace.text;
+        let needle = self.needle();
         let (mut changed, mut n) = (Vec::new(), 0);
         for (i, line) in self.doc.lines.iter().enumerate() {
-            let found = self.matches_in(line);
+            let found = needle.matches_in(line);
             if found.is_empty() {
                 continue;
             }
@@ -1273,35 +1286,12 @@ impl App {
         self.follow = true;
     }
 
-    fn fold(&self, c: char) -> char {
-        if self.find_case {
-            c
-        } else {
-            c.to_lowercase().next().unwrap_or(c)
-        }
-    }
-
-    fn needle(&self) -> Vec<char> {
-        self.find.text.chars().map(|c| self.fold(c)).collect()
+    fn needle(&self) -> Needle {
+        Needle::new(&self.find.text, self.find_case)
     }
 
     pub(crate) fn matches_in(&self, line: &str) -> Vec<(usize, usize)> {
-        let needle = self.needle();
-        if needle.is_empty() {
-            return Vec::new();
-        }
-        let hay: Vec<char> = line.chars().map(|c| self.fold(c)).collect();
-        let mut out = Vec::new();
-        let mut i = 0;
-        while i + needle.len() <= hay.len() {
-            if hay[i..i + needle.len()] == needle[..] {
-                out.push((i, i + needle.len()));
-                i += needle.len();
-            } else {
-                i += 1;
-            }
-        }
-        out
+        self.needle().matches_in(line)
     }
 
     fn search(&self, from: Pos, forward: bool) -> Option<(Pos, Pos)> {
@@ -1310,14 +1300,15 @@ impl App {
             return None;
         }
         let hit = |line: usize, found: Option<(usize, usize)>| found.map(|(s, e)| (Pos::new(line, s), Pos::new(line, e)));
-        let here = self.matches_in(&self.doc.lines[from.line]);
+        let needle = self.needle();
+        let here = needle.matches_in(&self.doc.lines[from.line]);
         if forward {
             if let Some(r) = hit(from.line, here.iter().copied().find(|&(s, _)| s >= from.col)) {
                 return Some(r);
             }
             for k in 1..n {
                 let line = (from.line + k) % n;
-                if let Some(r) = hit(line, self.matches_in(&self.doc.lines[line]).first().copied()) {
+                if let Some(r) = hit(line, needle.matches_in(&self.doc.lines[line]).first().copied()) {
                     return Some(r);
                 }
             }
@@ -1328,7 +1319,7 @@ impl App {
             }
             for k in 1..n {
                 let line = (from.line + n - k) % n;
-                if let Some(r) = hit(line, self.matches_in(&self.doc.lines[line]).last().copied()) {
+                if let Some(r) = hit(line, needle.matches_in(&self.doc.lines[line]).last().copied()) {
                     return Some(r);
                 }
             }
@@ -1340,7 +1331,8 @@ impl App {
         self.find_count = if self.find.text.is_empty() || self.doc.lines.len() > 200_000 {
             None
         } else {
-            Some(self.doc.lines.iter().map(|l| self.matches_in(l).len()).sum())
+            let needle = self.needle();
+            Some(self.doc.lines.iter().map(|l| needle.matches_in(l).len()).sum())
         };
     }
 
@@ -1606,12 +1598,7 @@ impl App {
         if let Some(w) = self.widest {
             return w;
         }
-        let mut w = 0;
-        for l in &self.doc.lines {
-            if l.len() * text::TAB > w {
-                w = w.max(text::display_col(l, char_len(l)));
-            }
-        }
+        let w = self.doc.widest();
         self.widest = Some(w);
         w
     }
@@ -2108,17 +2095,19 @@ impl App {
             }
             self.say(tf!("renamed to {name}", name = name));
         }
-        let was_on_disk = on_disk.is_some();
-        self.doc.path = Some(target);
+        let before = self.doc.path.replace(target);
+        if on_disk.is_none() {
+            match document::save(&mut self.doc) {
+                Ok(()) => self.say(tf!("saved {name}", name = name)),
+                Err(e) => {
+                    self.doc.path = before;
+                    self.say(tf!("couldn't save {name}: {e}", name = name, e = e));
+                }
+            }
+        }
         let first = self.doc.lines.first().cloned().unwrap_or_default();
         self.hl.detect(self.doc.path.as_deref(), &first);
         self.doc.first_changed = usize::MAX;
-        if !was_on_disk {
-            match document::save(&mut self.doc) {
-                Ok(()) => self.say(tf!("saved {name}", name = name)),
-                Err(e) => self.say(tf!("couldn't save {name}: {e}", name = name, e = e)),
-            }
-        }
     }
 
     fn name_index(&self, x: u16) -> usize {

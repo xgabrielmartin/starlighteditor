@@ -8,6 +8,9 @@ use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
 
 const BUDGET: Duration = Duration::from_millis(12);
 const WINDOW_LEAD: usize = 300;
+const FAR: usize = 5000;
+const DENSE: usize = 256;
+const SPARSE: usize = 16;
 
 const LONG_LINE: usize = 4000;
 
@@ -18,9 +21,14 @@ pub(crate) struct Highlight {
     theme: Theme,
     syntax: usize,
     label: Option<&'static str>,
-    states: Vec<(ParseState, HighlightState)>,
+    run: Run,
+    window: Option<Run>,
+}
+
+struct Run {
+    start: usize,
+    states: Vec<Option<Box<(ParseState, HighlightState)>>>,
     spans: Vec<Vec<Span>>,
-    window: Option<(usize, Vec<Vec<Span>>)>,
 }
 
 impl Highlight {
@@ -28,7 +36,7 @@ impl Highlight {
         let set = two_face::syntax::extra_newlines();
         let theme = category_theme();
         let syntax = index_of(&set, set.find_syntax_plain_text());
-        let mut h = Highlight { set, theme, syntax, label: None, states: Vec::new(), spans: Vec::new(), window: None };
+        let mut h = Highlight { set, theme, syntax, label: None, run: Run { start: 0, states: Vec::new(), spans: Vec::new() }, window: None };
         h.reset();
         h
     }
@@ -53,55 +61,80 @@ impl Highlight {
     }
 
     pub(crate) fn reset(&mut self) {
-        let syn = &self.set.syntaxes()[self.syntax];
-        let hl = Highlighter::new(&self.theme);
-        self.states = vec![(ParseState::new(syn), HighlightState::new(&hl, ScopeStack::new()))];
-        self.spans.clear();
+        self.run = self.run_from(0);
         self.window = None;
     }
 
+    fn run_from(&self, start: usize) -> Run {
+        let hl = Highlighter::new(&self.theme);
+        let first = (ParseState::new(&self.set.syntaxes()[self.syntax]), HighlightState::new(&hl, ScopeStack::new()));
+        Run { start, states: vec![Some(Box::new(first))], spans: Vec::new() }
+    }
+
     pub(crate) fn invalidate(&mut self, line: usize) {
-        self.spans.truncate(line);
-        self.states.truncate(line + 1);
-        if self.window.as_ref().is_some_and(|(start, w)| line < start + w.len()) {
-            self.window = None;
+        self.run.truncate(line);
+        match &mut self.window {
+            Some(w) if line >= w.start => w.truncate(line),
+            w => *w = None,
         }
     }
 
     pub(crate) fn spans_for(&self, line: usize) -> &[Span] {
-        if let Some(v) = self.spans.get(line) {
-            return v;
-        }
-        match &self.window {
-            Some((start, w)) if line >= *start => w.get(line - start).map_or(&[], |v| &v[..]),
-            _ => &[],
-        }
+        let runs = [Some(&self.run), self.window.as_ref()];
+        runs.into_iter().flatten().find_map(|r| r.spans.get(line.checked_sub(r.start)?)).map_or(&[], Vec::as_slice)
     }
 
     pub(crate) fn ensure(&mut self, lines: &[String], top: usize, bottom: usize) -> bool {
         let bottom = bottom.min(lines.len().saturating_sub(1));
-        let started = Instant::now();
-        let hl = Highlighter::new(&self.theme);
-        while self.spans.len() <= bottom && started.elapsed() < BUDGET {
-            let i = self.spans.len();
-            let (mut ps, mut hs) = self.states[i].clone();
-            let spans = line_spans(&self.set, &hl, &lines[i], &mut ps, &mut hs);
-            self.spans.push(spans);
-            self.states.push((ps, hs));
-        }
-        if self.spans.len() > bottom {
+        if self.run.end() > bottom {
             self.window = None;
             return false;
         }
-        let covered = self.window.as_ref().is_some_and(|(start, w)| *start <= top.max(self.spans.len()) && start + w.len() > bottom);
-        if !covered {
-            let start = top.saturating_sub(WINDOW_LEAD).max(self.spans.len());
-            let syn = &self.set.syntaxes()[self.syntax];
-            let (mut ps, mut hs) = (ParseState::new(syn), HighlightState::new(&hl, ScopeStack::new()));
-            let w = (start..=bottom).map(|i| line_spans(&self.set, &hl, &lines[i], &mut ps, &mut hs)).collect();
-            self.window = Some((start, w));
+        let near = bottom - self.run.end() <= FAR;
+        let hl = Highlighter::new(&self.theme);
+        if near {
+            self.run.extend(&self.set, &hl, lines, bottom, Some(Instant::now() + BUDGET));
+            if self.run.end() > bottom {
+                self.window = None;
+                return false;
+            }
         }
-        true
+        let mut window = match self.window.take() {
+            Some(w) if w.start <= top && top <= w.end() => w,
+            _ => self.run_from(top.saturating_sub(WINDOW_LEAD)),
+        };
+        window.extend(&self.set, &hl, lines, bottom, None);
+        self.window = Some(window);
+        near
+    }
+}
+
+impl Run {
+    fn end(&self) -> usize {
+        self.start + self.spans.len()
+    }
+
+    fn truncate(&mut self, line: usize) {
+        let keep = line - self.start;
+        self.spans.truncate(keep);
+        self.states.truncate(keep + 1);
+        while matches!(self.states.last(), Some(None)) {
+            self.states.pop();
+            self.spans.pop();
+        }
+    }
+
+    fn extend(&mut self, set: &SyntaxSet, hl: &Highlighter, lines: &[String], bottom: usize, deadline: Option<Instant>) {
+        while self.end() <= bottom && deadline.is_none_or(|d| Instant::now() < d) {
+            let Some(Some(state)) = self.states.last() else { return };
+            let mut state = state.clone();
+            let (ps, hs) = &mut *state;
+            self.spans.push(line_spans(set, hl, &lines[self.end()], ps, hs));
+            self.states.push(Some(state));
+            if let Some(old) = self.states.len().checked_sub(DENSE).filter(|i| i % SPARSE != 0) {
+                self.states[old] = None;
+            }
+        }
     }
 }
 
@@ -154,6 +187,47 @@ fn is_zsh_shebang(first_line: &str) -> bool {
 
 fn index_of(set: &SyntaxSet, s: &SyntaxReference) -> usize {
     set.syntaxes().iter().position(|x| x.name == s.name).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod run_tests {
+    use super::*;
+
+    fn settled(lines: &[String], bottom: usize) -> Highlight {
+        let mut h = Highlight::new();
+        h.detect(Some(Path::new("a.rs")), "");
+        while h.ensure(lines, bottom.saturating_sub(40), bottom) {}
+        h
+    }
+
+    #[test]
+    fn colours_after_an_edit_match_a_fresh_read() {
+        let mut lines: Vec<String> = (0..600).map(|i| format!("let v{i} = \"text\"; // note {i}")).collect();
+        let mut h = settled(&lines, 599);
+        for (at, text) in [(590, "/* open"), (300, "*/ let a = 1;"), (37, "/* early"), (5, "\"unfinished")] {
+            lines[at] = text.into();
+            h.invalidate(at);
+            while h.ensure(&lines, 559, 599) {}
+            let fresh = settled(&lines, 599);
+            for i in 0..600 {
+                assert_eq!(h.spans_for(i), fresh.spans_for(i), "line {i} after editing {at}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_far_jump_colours_the_view_without_reading_everything_above() {
+        let lines: Vec<String> = (0..FAR + 2000).map(|i| format!("let v{i} = 1;")).collect();
+        let bottom = lines.len() - 1;
+        let mut h = Highlight::new();
+        h.detect(Some(Path::new("a.rs")), "");
+        assert!(!h.ensure(&lines, bottom - 40, bottom));
+        assert!(!h.spans_for(bottom).is_empty());
+        assert!(h.run.spans.is_empty());
+        h.invalidate(bottom - 3);
+        assert!(!h.ensure(&lines, bottom - 40, bottom));
+        assert!(!h.spans_for(bottom).is_empty());
+    }
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ couldn't open {name}: {e} = no s’ha pogut obrir {name}: {e}
 saved {name} = {name} desat
 couldn't save: {e} = no s’ha pogut desar: {e}
 {name} already exists = {name} ja existeix
+{name} changed on disk; save again to overwrite it = {name} ha canviat al disc; deseu-lo de nou per sobreescriure'l
 background: {name} = fons: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensitat {v}/10 (el fons està desactivat: F5 l’activa)
 intensity {v} = intensitat {v}

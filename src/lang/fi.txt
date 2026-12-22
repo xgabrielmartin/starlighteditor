@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} ei auennut: {e}
 saved {name} = {name} tallennettu
 couldn't save: {e} = tallennus epäonnistui: {e}
 {name} already exists = {name} on jo olemassa
+{name} changed on disk; save again to overwrite it = {name} on muuttunut levyllä; korvaa se tallentamalla uudelleen
 background: {name} = tausta: {name}
 intensity {v}/10 (background is off: F5 turns it on) = voimakkuus {v}/10 (tausta on pois: F5 kytkee sen päälle)
 intensity {v} = voimakkuus {v}

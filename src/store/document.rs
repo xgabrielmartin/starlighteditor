@@ -1,11 +1,19 @@
 use std::path::{Path, PathBuf};
 
-use crate::domain::buffer::Doc;
+use crate::domain::buffer::{Doc, Stamp};
 use crate::store::error::StoreError;
 
 pub(crate) struct Opened {
     pub(crate) doc: Doc,
     pub(crate) valid_utf8: bool,
+}
+
+fn stamp_of(meta: &std::fs::Metadata) -> Stamp {
+    Stamp { modified: meta.modified().ok(), len: meta.len() }
+}
+
+pub(crate) fn stamp(path: &Path) -> Option<Stamp> {
+    std::fs::metadata(path).ok().map(|m| stamp_of(&m))
 }
 
 pub(crate) fn open(path: &Path) -> Result<Opened, StoreError> {
@@ -21,12 +29,14 @@ pub(crate) fn open(path: &Path) -> Result<Opened, StoreError> {
     let valid_utf8 = std::str::from_utf8(&bytes).is_ok();
     let mut doc = Doc::from_text(&String::from_utf8_lossy(&bytes));
     doc.path = Some(path.to_path_buf());
+    doc.on_disk = Some(stamp_of(&meta));
     Ok(Opened { doc, valid_utf8 })
 }
 
 pub(crate) fn save(doc: &mut Doc) -> Result<(), StoreError> {
     let path = doc.path.clone().ok_or(StoreError::NoFileName)?;
     write_safely(&path, doc.to_text().as_bytes())?;
+    doc.on_disk = stamp(&path);
     doc.mark_saved();
     Ok(())
 }
@@ -61,7 +71,13 @@ fn write_safely(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if !linked {
         for n in 0..100 {
             let tmp = dir.join(format!(".{name}.starlighteditor-{}-{n}.tmp", std::process::id()));
-            match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
+            let mut options = std::fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            if old.is_some() {
+                std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+            }
+            match options.open(&tmp) {
                 Ok(f) => {
                     made = Some((tmp, f));
                     break;

@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} açılamadı: {e}
 saved {name} = {name} kaydedildi
 couldn't save: {e} = kaydedilemedi: {e}
 {name} already exists = {name} zaten var
+{name} changed on disk; save again to overwrite it = {name} diskte değişti; üzerine yazmak için yeniden kaydedin
 background: {name} = arka plan: {name}
 intensity {v}/10 (background is off: F5 turns it on) = yoğunluk {v}/10 (arka plan kapalı: F5 açar)
 intensity {v} = yoğunluk {v}

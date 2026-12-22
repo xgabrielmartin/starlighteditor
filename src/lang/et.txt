@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} ei saanud avada: {e}
 saved {name} = {name} salvestatud
 couldn't save: {e} = ei saanud salvestada: {e}
 {name} already exists = {name} on juba olemas
+{name} changed on disk; save again to overwrite it = {name} on kettal muutunud; ülekirjutamiseks salvesta uuesti
 background: {name} = taust: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensiivsus {v}/10 (taust on väljas: F5 lülitab selle sisse)
 intensity {v} = intensiivsus {v}

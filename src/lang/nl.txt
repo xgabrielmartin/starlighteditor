@@ -10,6 +10,7 @@ couldn't open {name}: {e} = kan {name} niet openen: {e}
 saved {name} = {name} bewaard
 couldn't save: {e} = kan niet bewaren: {e}
 {name} already exists = {name} bestaat al
+{name} changed on disk; save again to overwrite it = {name} is op de schijf gewijzigd; bewaar opnieuw om te overschrijven
 background: {name} = achtergrond: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensiteit {v}/10 (achtergrond staat uit: F5 zet hem aan)
 intensity {v} = intensiteit {v}

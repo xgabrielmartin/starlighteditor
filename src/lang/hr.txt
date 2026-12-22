@@ -10,6 +10,7 @@ couldn't open {name}: {e} = nije moguće otvoriti {name}: {e}
 saved {name} = {name} spremljeno
 couldn't save: {e} = nije moguće spremiti: {e}
 {name} already exists = {name} već postoji
+{name} changed on disk; save again to overwrite it = {name} je promijenjen na disku; spremite ponovno za prepisivanje
 background: {name} = pozadina: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intenzitet {v}/10 (pozadina je isključena: F5 je uključuje)
 intensity {v} = intenzitet {v}

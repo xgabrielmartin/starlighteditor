@@ -10,6 +10,7 @@ couldn't open {name}: {e} = 無法開啟 {name}：{e}
 saved {name} = 已儲存 {name}
 couldn't save: {e} = 無法儲存：{e}
 {name} already exists = {name} 已存在
+{name} changed on disk; save again to overwrite it = {name} 在磁碟上已變更；再次儲存即可覆寫
 background: {name} = 背景：{name}
 intensity {v}/10 (background is off: F5 turns it on) = 強度 {v}/10（背景已關閉：按 F5 開啟）
 intensity {v} = 強度 {v}

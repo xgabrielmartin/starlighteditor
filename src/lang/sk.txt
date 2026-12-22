@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} sa nedá otvoriť: {e}
 saved {name} = {name} uložené
 couldn't save: {e} = nedá sa uložiť: {e}
 {name} already exists = {name} už existuje
+{name} changed on disk; save again to overwrite it = {name} sa na disku zmenil; ďalším uložením ho prepíšete
 background: {name} = pozadie: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intenzita {v}/10 (pozadie je vypnuté: F5 ho zapne)
 intensity {v} = intenzita {v}

@@ -10,6 +10,7 @@ couldn't open {name}: {e} = не вдалося відкрити {name}: {e}
 saved {name} = {name} збережено
 couldn't save: {e} = не вдалося зберегти: {e}
 {name} already exists = {name} вже існує
+{name} changed on disk; save again to overwrite it = {name} змінено на диску; збережіть ще раз, щоб перезаписати
 background: {name} = тло: {name}
 intensity {v}/10 (background is off: F5 turns it on) = яскравість {v}/10 (тло вимкнено: F5 вмикає його)
 intensity {v} = яскравість {v}

@@ -10,6 +10,7 @@ couldn't open {name}: {e} = باز کردن {name} ممکن نشد: {e}
 saved {name} = {name} ذخیره شد
 couldn't save: {e} = ذخیره ممکن نشد: {e}
 {name} already exists = {name} از قبل وجود دارد
+{name} changed on disk; save again to overwrite it = {name} روی دیسک تغییر کرده است؛ برای بازنویسی دوباره ذخیره کنید
 background: {name} = پس‌زمینه: {name}
 intensity {v}/10 (background is off: F5 turns it on) = شدت {v}/10 (پس‌زمینه خاموش است: F5 روشنش می‌کند)
 intensity {v} = شدت {v}

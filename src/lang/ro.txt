@@ -10,6 +10,7 @@ couldn't open {name}: {e} = nu s-a putut deschide {name}: {e}
 saved {name} = {name} salvat
 couldn't save: {e} = nu s-a putut salva: {e}
 {name} already exists = {name} există deja
+{name} changed on disk; save again to overwrite it = {name} s-a modificat pe disc; salvați din nou pentru a-l suprascrie
 background: {name} = fundal: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensitate {v}/10 (fundalul este oprit: F5 îl pornește)
 intensity {v} = intensitate {v}

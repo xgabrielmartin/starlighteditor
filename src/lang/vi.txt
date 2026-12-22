@@ -10,6 +10,7 @@ couldn't open {name}: {e} = không mở được {name}: {e}
 saved {name} = đã lưu {name}
 couldn't save: {e} = không lưu được: {e}
 {name} already exists = {name} đã tồn tại
+{name} changed on disk; save again to overwrite it = {name} đã thay đổi trên đĩa; lưu lại lần nữa để ghi đè
 background: {name} = nền: {name}
 intensity {v}/10 (background is off: F5 turns it on) = cường độ {v}/10 (nền đang tắt: F5 bật nền)
 intensity {v} = cường độ {v}

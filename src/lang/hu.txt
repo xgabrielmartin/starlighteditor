@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} nem nyitható meg: {e}
 saved {name} = {name} mentve
 couldn't save: {e} = nem sikerült menteni: {e}
 {name} already exists = {name} már létezik
+{name} changed on disk; save again to overwrite it = {name} megváltozott a lemezen; a felülíráshoz mentse újra
 background: {name} = háttér: {name}
 intensity {v}/10 (background is off: F5 turns it on) = erősség {v}/10 (a háttér ki van kapcsolva: F5 bekapcsolja)
 intensity {v} = erősség {v}

@@ -62,7 +62,76 @@ pub(crate) fn snap(s: &str, col: usize, forward: bool) -> usize {
     if col >= n || forward { n } else { last }
 }
 
+fn ascii_width(s: &str) -> usize {
+    s.bytes().fold(0, |x, b| if b == b'\t' { x + TAB - x % TAB } else { x + 1 })
+}
+
+pub(crate) fn width_of(s: &str) -> usize {
+    if s.is_ascii() { ascii_width(s) } else { display_col(s, usize::MAX) }
+}
+
+pub(crate) fn display_col_before(s: &str, from: (usize, usize), col: usize, limit: usize) -> Option<usize> {
+    let (start, mut x) = from;
+    for (c, _, g) in clusters(s) {
+        if start + c >= col {
+            break;
+        }
+        if x >= limit {
+            return None;
+        }
+        x += cluster_width(g, x);
+    }
+    Some(x)
+}
+
+pub(crate) struct Needle {
+    chars: Vec<char>,
+    ascii: Option<Vec<u8>>,
+    case: bool,
+}
+
+impl Needle {
+    pub(crate) fn new(text: &str, case: bool) -> Needle {
+        let chars: Vec<char> = text.chars().map(|c| fold(c, case)).collect();
+        let ascii = chars.iter().map(|&c| c.is_ascii().then_some(c as u8)).collect();
+        Needle { chars, ascii, case }
+    }
+
+    pub(crate) fn matches_in(&self, line: &str) -> Vec<(usize, usize)> {
+        if self.chars.is_empty() {
+            return Vec::new();
+        }
+        if line.is_ascii() {
+            let Some(needle) = &self.ascii else { return Vec::new() };
+            return if self.case { spans(line.as_bytes(), needle, |a, b| a == b) } else { spans(line.as_bytes(), needle, |a, b| a.to_ascii_lowercase() == *b) };
+        }
+        let hay: Vec<char> = line.chars().map(|c| fold(c, self.case)).collect();
+        spans(&hay, &self.chars, |a, b| a == b)
+    }
+}
+
+fn fold(c: char, case: bool) -> char {
+    if case { c } else { c.to_lowercase().next().unwrap_or(c) }
+}
+
+fn spans<T>(hay: &[T], needle: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + needle.len() <= hay.len() {
+        if needle.iter().zip(&hay[i..]).all(|(n, h)| same(h, n)) {
+            out.push((i, i + needle.len()));
+            i += needle.len();
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 pub(crate) fn display_col(s: &str, col: usize) -> usize {
+    if s.is_ascii() {
+        return ascii_width(&s[..col.min(s.len())]);
+    }
     let mut x = 0;
     for (c, _, g) in clusters(s) {
         if c >= col {

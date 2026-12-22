@@ -10,6 +10,7 @@ couldn't open {name}: {e} = impossible d’ouvrir {name} : {e}
 saved {name} = {name} enregistré
 couldn't save: {e} = impossible d’enregistrer : {e}
 {name} already exists = {name} existe déjà
+{name} changed on disk; save again to overwrite it = {name} a changé sur le disque ; enregistrez à nouveau pour l'écraser
 background: {name} = arrière-plan : {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensité {v}/10 (l’arrière-plan est désactivé : F5 l’active)
 intensity {v} = intensité {v}

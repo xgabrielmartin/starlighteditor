@@ -76,7 +76,8 @@ fn draw(terminal: &mut Terminal<CrosstermBackend<BufWriter<io::Stdout>>>, app: &
         app.cursor_color_sent = want;
     }
     if std::mem::take(&mut app.repaint) {
-        terminal.clear()?;
+        let size = terminal.size()?;
+        terminal.resize(ratatui::layout::Rect::new(0, 0, size.width, size.height))?;
     }
     terminal.draw(|f| ui::draw(f, app))?;
     let out = terminal.backend_mut();

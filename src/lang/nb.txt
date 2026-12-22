@@ -10,6 +10,7 @@ couldn't open {name}: {e} = kunne ikke åpne {name}: {e}
 saved {name} = {name} lagret
 couldn't save: {e} = kunne ikke lagre: {e}
 {name} already exists = {name} finnes allerede
+{name} changed on disk; save again to overwrite it = {name} er endret på disken; lagre på nytt for å overskrive
 background: {name} = bakgrunn: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intensitet {v}/10 (bakgrunnen er av: F5 slår den på)
 intensity {v} = intensitet {v}

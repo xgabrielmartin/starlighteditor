@@ -10,6 +10,7 @@ couldn't open {name}: {e} = לא ניתן לפתוח את {name}: {e}
 saved {name} = {name} נשמר
 couldn't save: {e} = לא ניתן לשמור: {e}
 {name} already exists = {name} כבר קיים
+{name} changed on disk; save again to overwrite it = {name} השתנה בדיסק; שמרו שוב כדי לדרוס אותו
 background: {name} = רקע: {name}
 intensity {v}/10 (background is off: F5 turns it on) = עוצמה {v}/10 (הרקע כבוי: F5 מדליק אותו)
 intensity {v} = עוצמה {v}

@@ -84,7 +84,7 @@ pub(super) fn draw(buf: &mut Buffer, app: &mut App, p: &Colors) -> Option<(u16, 
     frame_box(buf, r, p);
     app.hits.push((r, Target::Dialog));
     let title = &t(" Open ");
-    put(buf, r.x + (r.width - title.width() as u16) / 2, r.y, title, p.fg, p.panel, r.width);
+    put(buf, r.x + r.width.saturating_sub(title.width() as u16) / 2, r.y, title, p.fg, p.panel, r.width);
     let (ix, iw) = (r.x + 2, r.width - 4);
     let b = app.browser.as_ref()?;
     let view = b.view;

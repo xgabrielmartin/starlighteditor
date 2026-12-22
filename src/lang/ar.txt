@@ -10,6 +10,7 @@ couldn't open {name}: {e} = تعذر فتح {name}: {e}
 saved {name} = تم حفظ {name}
 couldn't save: {e} = تعذر الحفظ: {e}
 {name} already exists = {name} موجود بالفعل
+{name} changed on disk; save again to overwrite it = تغيّر {name} على القرص؛ احفظ مرة أخرى للكتابة فوقه
 background: {name} = الخلفية: {name}
 intensity {v}/10 (background is off: F5 turns it on) = الشدة {v}/10 (الخلفية متوقفة: F5 يشغلها)
 intensity {v} = الشدة {v}

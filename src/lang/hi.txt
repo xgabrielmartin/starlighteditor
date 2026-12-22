@@ -10,6 +10,7 @@ couldn't open {name}: {e} = {name} नहीं खुल सका: {e}
 saved {name} = {name} सहेजा गया
 couldn't save: {e} = सहेज नहीं सका: {e}
 {name} already exists = {name} पहले से मौजूद है
+{name} changed on disk; save again to overwrite it = {name} डिस्क पर बदल गई है; अधिलेखित करने के लिए फिर से सहेजें
 background: {name} = पृष्ठभूमि: {name}
 intensity {v}/10 (background is off: F5 turns it on) = तीव्रता {v}/10 (पृष्ठभूमि बंद है: F5 इसे चालू करता है)
 intensity {v} = तीव्रता {v}

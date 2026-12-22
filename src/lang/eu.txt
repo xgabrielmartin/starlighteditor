@@ -10,6 +10,7 @@ couldn't open {name}: {e} = ezin izan da {name} ireki: {e}
 saved {name} = {name} gorde da
 couldn't save: {e} = ezin izan da gorde: {e}
 {name} already exists = {name} badago lehendik
+{name} changed on disk; save again to overwrite it = {name} aldatu egin da diskoan; gorde berriro gainidazteko
 background: {name} = atzeko planoa: {name}
 intensity {v}/10 (background is off: F5 turns it on) = intentsitatea {v}/10 (atzeko planoa itzalita dago: F5-ek pizten du)
 intensity {v} = intentsitatea {v}

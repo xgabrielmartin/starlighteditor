@@ -495,3 +495,90 @@ mod layering_tests {
         assert_never_uses("app", &["crate::ui", "crate::term", "std::fs"]);
     }
 }
+
+mod file_safety_tests {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+    use crate::app::{App, Mode};
+
+    fn key(c: KeyCode) -> KeyEvent {
+        KeyEvent::new(c, KeyModifiers::NONE)
+    }
+
+    fn ctrl(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
+    }
+
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("starlighteditor-{name}-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", dir.join("config"));
+        dir
+    }
+
+    #[test]
+    fn a_file_changed_by_another_program_needs_a_second_save() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = folder("changed");
+        let path = dir.join("a.txt");
+        std::fs::write(&path, "mine\n").unwrap();
+        let mut app = App::new(Some(path.clone()));
+        app.on_key(key(KeyCode::Char('x')));
+        std::fs::write(&path, "written elsewhere\n").unwrap();
+        app.on_key(ctrl('s'));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "written elsewhere\n");
+        assert!(app.doc.dirty);
+        app.on_key(ctrl('s'));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "xmine\n");
+        app.on_key(key(KeyCode::Char('y')));
+        app.on_key(ctrl('s'));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "xymine\n", "the editor's own save is not a change elsewhere");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_save_as_keeps_the_original_file() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = folder("saveas");
+        let path = dir.join("a.txt");
+        std::fs::write(&path, "one\n").unwrap();
+        let mut app = App::new(Some(path.clone()));
+        app.on_key(key(KeyCode::Char('x')));
+        app.on_key(key(KeyCode::F(12)));
+        app.input.set(&dir.join("missing/b.txt").to_string_lossy());
+        app.on_key(key(KeyCode::Enter));
+        assert_eq!(app.doc.path.as_deref(), Some(path.as_path()));
+        app.on_key(ctrl('s'));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "xone\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_save_question_fits_a_long_file_name() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = folder("question");
+        let path = dir.join(format!("{}.txt", "n".repeat(120)));
+        std::fs::write(&path, "one\n").unwrap();
+        let mut app = App::new(Some(path));
+        app.on_key(key(KeyCode::Char('x')));
+        app.on_key(ctrl('q'));
+        assert!(matches!(app.mode, Mode::Confirm(_)));
+        for width in [20, 40, 80] {
+            let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 24)).unwrap();
+            term.draw(|f| crate::ui::draw(f, &mut app)).unwrap();
+            let shown: String = term.backend().buffer().content().iter().map(|c| c.symbol().to_string()).collect();
+            assert!(width < 40 || shown.contains("nn…?"), "width {width}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn find_matches_the_same_text_in_plain_and_accented_lines() {
+        use crate::domain::text::Needle;
+        assert_eq!(Needle::new("aB", false).matches_in("ab AB xaB"), vec![(0, 2), (3, 5), (7, 9)]);
+        assert_eq!(Needle::new("aB", true).matches_in("ab AB xaB"), vec![(7, 9)]);
+        assert_eq!(Needle::new("é", false).matches_in("É e é"), vec![(0, 1), (4, 5)]);
+        assert_eq!(Needle::new("é", false).matches_in("plain"), vec![]);
+        assert_eq!(Needle::new("aa", false).matches_in("aaaa"), vec![(0, 2), (2, 4)]);
+    }
+}

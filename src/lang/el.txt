@@ -10,6 +10,7 @@ couldn't open {name}: {e} = δεν ήταν δυνατό το άνοιγμα τ�
 saved {name} = αποθηκεύτηκε το {name}
 couldn't save: {e} = αδυναμία αποθήκευσης: {e}
 {name} already exists = το {name} υπάρχει ήδη
+{name} changed on disk; save again to overwrite it = Το {name} άλλαξε στον δίσκο· αποθηκεύστε ξανά για αντικατάσταση
 background: {name} = φόντο: {name}
 intensity {v}/10 (background is off: F5 turns it on) = ένταση {v}/10 (το φόντο είναι ανενεργό: το F5 το ενεργοποιεί)
 intensity {v} = ένταση {v}
